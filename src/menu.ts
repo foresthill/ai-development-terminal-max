@@ -68,19 +68,19 @@ async function build(ctx: MenuCtx): Promise<void> {
   const appMenu = await Submenu.new({
     text: "AI Dev Terminal MAX",
     items: [
-      await PredefinedMenuItem.new({ item: { About: { name: "AI Dev Terminal MAX", version } } }),
+      await PredefinedMenuItem.new({ item: { About: { name: "AI Dev Terminal MAX", version } }, text: t("menu.about") }),
       await sep(),
       await item("m-check", t("updater.check"), () => void checkForUpdates({ silent: false })),
       await sep(),
       await item("m-settings", t("menu.settings"), click("btn-settings"), "CmdOrCtrl+,"),
       await sep(),
-      await PredefinedMenuItem.new({ item: "Services" }),
+      await PredefinedMenuItem.new({ item: "Services", text: t("menu.services") }),
       await sep(),
-      await PredefinedMenuItem.new({ item: "Hide" }),
-      await PredefinedMenuItem.new({ item: "HideOthers" }),
-      await PredefinedMenuItem.new({ item: "ShowAll" }),
+      await PredefinedMenuItem.new({ item: "Hide", text: t("menu.hide") }),
+      await PredefinedMenuItem.new({ item: "HideOthers", text: t("menu.hideOthers") }),
+      await PredefinedMenuItem.new({ item: "ShowAll", text: t("menu.showAll") }),
       await sep(),
-      await PredefinedMenuItem.new({ item: "Quit" }),
+      await PredefinedMenuItem.new({ item: "Quit", text: t("menu.quit") }),
     ],
   });
 
@@ -100,13 +100,13 @@ async function build(ctx: MenuCtx): Promise<void> {
   const editMenu = await Submenu.new({
     text: t("menu.edit"),
     items: [
-      await PredefinedMenuItem.new({ item: "Undo" }),
-      await PredefinedMenuItem.new({ item: "Redo" }),
+      await PredefinedMenuItem.new({ item: "Undo", text: t("menu.undo") }),
+      await PredefinedMenuItem.new({ item: "Redo", text: t("menu.redo") }),
       await sep(),
-      await PredefinedMenuItem.new({ item: "Cut" }),
-      await PredefinedMenuItem.new({ item: "Copy" }),
-      await PredefinedMenuItem.new({ item: "Paste" }),
-      await PredefinedMenuItem.new({ item: "SelectAll" }),
+      await PredefinedMenuItem.new({ item: "Cut", text: t("menu.cut") }),
+      await PredefinedMenuItem.new({ item: "Copy", text: t("menu.copy") }),
+      await PredefinedMenuItem.new({ item: "Paste", text: t("menu.paste") }),
+      await PredefinedMenuItem.new({ item: "SelectAll", text: t("menu.selectAll") }),
     ],
   });
 
@@ -146,7 +146,7 @@ async function build(ctx: MenuCtx): Promise<void> {
       langMenu,
       themeMenu,
       await sep(),
-      await PredefinedMenuItem.new({ item: "Fullscreen" }),
+      await PredefinedMenuItem.new({ item: "Fullscreen", text: t("menu.fullscreen") }),
     ],
   });
 
@@ -182,9 +182,9 @@ async function build(ctx: MenuCtx): Promise<void> {
   const windowMenu = await Submenu.new({
     text: t("menu.window"),
     items: [
-      await PredefinedMenuItem.new({ item: "Minimize" }),
-      await PredefinedMenuItem.new({ item: "Maximize" }),
-      await PredefinedMenuItem.new({ item: "Fullscreen" }),
+      await PredefinedMenuItem.new({ item: "Minimize", text: t("menu.minimize") }),
+      await PredefinedMenuItem.new({ item: "Maximize", text: t("menu.maximize") }),
+      await PredefinedMenuItem.new({ item: "Fullscreen", text: t("menu.fullscreen") }),
     ],
   });
 
