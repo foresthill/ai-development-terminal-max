@@ -17,6 +17,29 @@ impl Default for SysState {
     }
 }
 
+/// Fallback cwd lookup for when sysinfo can't read it (notably flaky on macOS): ask
+/// `lsof` for the process's cwd descriptor. `lsof -a -d cwd -p <pid> -Fn` prints a line
+/// starting with 'n' holding the path. Only invoked when sysinfo returned nothing, so it
+/// doesn't run on the common path. Unix only; None on any failure.
+#[cfg(unix)]
+fn proc_cwd_fallback(pid: u32) -> Option<String> {
+    let out = std::process::Command::new("lsof")
+        .args(["-a", "-d", "cwd", "-p", &pid.to_string(), "-Fn"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .find_map(|l| l.strip_prefix('n').map(|s| s.to_string()))
+        .filter(|s| !s.is_empty())
+}
+#[cfg(not(unix))]
+fn proc_cwd_fallback(_pid: u32) -> Option<String> {
+    None
+}
+
 #[derive(serde::Serialize)]
 pub struct AgentStat {
     cpu: f32,
@@ -89,10 +112,16 @@ pub fn agent_stats(state: tauri::State<'_, SysState>, pids: Vec<u32>) -> Vec<Age
                     stack.extend(kids);
                 }
             }
+            // sysinfo's cwd is flaky on macOS (often empty), which left the address bar
+            // stuck on the stale set dir and only sometimes following the real cwd. When
+            // it's empty, fall back to lsof (reliable on macOS/Linux) so the bar tracks
+            // where the shell actually is.
             let cwd = sys
                 .process(Pid::from_u32(root))
                 .and_then(|p| p.cwd())
                 .map(|p| p.to_string_lossy().to_string())
+                .filter(|s| !s.is_empty())
+                .or_else(|| proc_cwd_fallback(root))
                 .unwrap_or_default();
             AgentStat { cpu, mem, cwd, procs }
         })
