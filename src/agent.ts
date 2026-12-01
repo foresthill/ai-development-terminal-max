@@ -52,6 +52,7 @@ export interface Agent {
   liveCwd: string | null;
   branch: string; // git branch of cwd (worktree/repo), shown as a badge
   cpu: number; // last sampled CPU% of the agent's process subtree
+  workingUntil?: number; // perf-clock time until which the "working" neon ring stays lit
   agentCmd: string; // the CLI agent this window runs (e.g. "claude", "aider")
   running: boolean; // true once the agent command was launched here (for resume)
   manualTitle: boolean; // true once the user renames; stops dir-derived titles

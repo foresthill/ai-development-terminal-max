@@ -78,6 +78,13 @@ const ymd = () => {
 const fmtMem = (bytes: number): string =>
   bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)}G` : `${Math.round(bytes / 1e6)}M`;
 
+// "working" (neon frame) detection: an agent's process-tree CPU% (summed across cores,
+// so it can exceed 100) at/above WORK_CPU counts as actively busy; once busy, the ring
+// stays lit for WORK_HOLD_MS past the last busy sample so it doesn't flicker between the
+// 2s stat polls. Idle-at-the-prompt Claude sits near 0%, so it no longer spins forever.
+const WORK_CPU = 8;
+const WORK_HOLD_MS = 4000;
+
 /// Show a cwd in the (left-aligned, ltr) path field so its TAIL — the current folder,
 /// which is what matters since roots repeat — stays visible. The real path is kept on
 /// dataset.full (focus restores it for editing); when it overflows, the value is
@@ -295,16 +302,20 @@ export class App {
         sumCpu += s.cpu;
         sumMem += s.mem;
         n++;
-        // "waiting" (amber): a launched agent settled quietly *with its command
-        // still running* (subtree has more than the bare shell, procs > 1). Once
-        // you exit claude back to an idle shell (procs == 1), the tint clears.
-        const waiting = x.agent.running && x.quiet && s.procs > 1;
-        x.agent.cardEl.classList.toggle("waiting", waiting);
-        // "working" (neon frame): running with its command alive AND producing output
-        // (not quiet) — so an actively-working window reads as alive, while a stopped
-        // one sits still. Mutually exclusive with "waiting" (quiet vs not).
-        const working = x.agent.running && !x.quiet && s.procs > 1;
+        // "working" (neon frame): the AI is actually busy. Output-presence is a BAD
+        // signal — Claude's TUI redraws constantly even while idle at the prompt, so it
+        // would spin forever. CPU is the honest proxy: idle-at-prompt ≈ ~0%, generating
+        // / running a tool spikes. Hysteresis (keep lit WORK_HOLD_MS after the last busy
+        // sample) smooths the 2s poll so the ring doesn't flicker on/off.
+        if (x.agent.running && s.procs > 1 && s.cpu >= WORK_CPU) {
+          x.agent.workingUntil = now + WORK_HOLD_MS;
+        }
+        const working = x.agent.running && s.procs > 1 && (x.agent.workingUntil ?? 0) > now;
         x.agent.cardEl.classList.toggle("working", working);
+        // "waiting" (amber, static): launched and settled quietly with its command still
+        // running — and not currently working. Exiting to an idle shell (procs == 1) clears it.
+        const waiting = !working && x.agent.running && x.quiet && s.procs > 1;
+        x.agent.cardEl.classList.toggle("waiting", waiting);
         // Show where the shell has `cd`'d to — DISPLAY ONLY. We must NOT touch
         // agent.cwd (the user-set working dir, which is the spawn source for new
         // shell layers + restore, and the persisted value): overwriting it here made
