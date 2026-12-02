@@ -912,6 +912,10 @@ body {
   overflow: hidden;
   min-height: 0;
   transition: border-color 0.15s, box-shadow 0.15s;
+  /* Always form a stacking context so the working-neon ::after stacks the SAME way whether
+     the card is focused or not. Non-focused cards already get one from opacity:0.78; without
+     this, a focused card stacks differently and the neon could be covered. */
+  isolation: isolate;
 }
 /* Non-focused agents are slightly dimmed so the focused one pops. */
 .agent:not(.focused) {
@@ -992,7 +996,10 @@ body {
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
   pointer-events: none;
-  z-index: 3;
+  /* Above the whole-card colour wash (.has-color::before, z-index 6) and the header, so the
+     "alive" beacon is never dimmed or covered — notably on a focused card. Masked to the 2px
+     border ring, so being on top only paints the frame, never over the terminal content. */
+  z-index: 8;
   animation: neon-rotate 1.8s linear infinite;
 }
 /* Spin direction (user cue): cw = 発散/創造, ccw = 収斂/安定. Toggled by the 五行 chip,
