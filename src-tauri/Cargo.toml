@@ -1,6 +1,6 @@
 [package]
 name = "ai-dev-terminal"
-version = "0.3.22"
+version = "0.3.23"
 description = "AI Development Terminal MAX - parallel Claude Code multiplexer"
 authors = ["foresthill"]
 license = "MIT"
@@ -35,6 +35,9 @@ tauri-plugin-clipboard-manager = "3.0.0-alpha"
 # Canonical memory store (SQLite). `bundled` compiles SQLite statically — no system
 # dependency. See src/memory.rs and docs/2026-11-08-four-layer-memory-architecture.md.
 rusqlite = { version = "0.32", features = ["bundled"] }
+# CDP WebSocket proxy: Rust opens Chrome's DevTools socket (the webview can't — see browser.rs).
+# Default features only ("handshake"); no TLS feature, since the CDP endpoint is plain ws://.
+tungstenite = "0.24"
 
 # Webview runtime, chosen per platform (Tauri 3 selects the runtime via a crate, not a
 # Cargo feature). macOS → CEF (Chromium); everything else → wry (system webview).

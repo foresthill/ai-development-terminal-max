@@ -39,6 +39,7 @@ pub fn run() {
     builder
         .manage(pty::PtyRegistry::default())
         .manage(sys::SysState::default())
+        .manage(browser::CdpProxies::default())
         .setup(|app| {
             subagent::start_watch(app.handle().clone());
             Ok(())
@@ -72,6 +73,9 @@ pub fn run() {
             browser::browser_launch,
             browser::browser_close,
             browser::browser_ws_probe,
+            browser::cdp_connect,
+            browser::cdp_send,
+            browser::cdp_close,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

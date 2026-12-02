@@ -8,6 +8,7 @@
 // The webview can't use Playwright (Node-only), so this speaks raw CDP over a WebSocket.
 // Input-coordinate scaling and the key map are a first pass — expect on-device tuning.
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Layer } from "./agent";
 import { toast } from "./ui";
 import { t } from "./i18n";
@@ -27,6 +28,12 @@ export const browserClose = (pid: number): Promise<void> => invoke("browser_clos
 /// (Chrome died), or 101 (handshake fine from native ⇒ a webview-side restriction).
 export const browserWsProbe = (wsUrl: string, origin: string): Promise<string> =>
   invoke("browser_ws_probe", { wsUrl, origin });
+// CDP WebSocket proxy: Rust owns the socket (the webview can't open it — see browser.rs). The
+// frontend connects via cdpConnect → id, sends raw CDP JSON via cdpSend, and receives frames on
+// the `cdp://<id>` event (payload = the JSON frame, or the sentinel "__closed__").
+export const cdpConnect = (wsUrl: string): Promise<number> => invoke("cdp_connect", { wsUrl });
+export const cdpSend = (id: number, data: string): Promise<void> => invoke("cdp_send", { id, data });
+export const cdpClose = (id: number): Promise<void> => invoke("cdp_close", { id });
 
 // --- Minimal CDP client over a WebSocket (commands + events) ------------------------
 interface CdpMessage {
@@ -45,38 +52,49 @@ export interface AxNode {
 }
 
 class Cdp {
-  private ws: WebSocket;
+  private connId: number;
+  private unlisten: UnlistenFn | null = null;
   private seq = 0;
   private sessionId: string | null = null; // page session after attachPage()
   private pending = new Map<number, { resolve: (v: Json) => void; reject: (e: Error) => void }>();
   private listeners = new Map<string, ((p: Json) => void)[]>();
 
-  private constructor(ws: WebSocket) {
-    this.ws = ws;
-    ws.onmessage = (ev: MessageEvent) => {
-      let msg: CdpMessage;
-      try {
-        msg = JSON.parse(String(ev.data)) as CdpMessage;
-      } catch {
-        return;
-      }
-      if (typeof msg.id === "number" && this.pending.has(msg.id)) {
-        const p = this.pending.get(msg.id)!;
-        this.pending.delete(msg.id);
-        if (msg.error) p.reject(new Error(msg.error.message ?? "CDP error"));
-        else p.resolve((msg.result ?? {}) as Json);
-      } else if (msg.method) {
-        for (const cb of this.listeners.get(msg.method) ?? []) cb((msg.params ?? {}) as Json);
-      }
-    };
+  private constructor(connId: number) {
+    this.connId = connId;
   }
 
-  static connect(url: string): Promise<Cdp> {
-    return new Promise((resolve, reject) => {
-      const ws = new WebSocket(url);
-      ws.onopen = () => resolve(new Cdp(ws));
-      ws.onerror = () => reject(new Error("CDP WebSocket failed to open"));
-    });
+  /// Handle one raw frame from the Rust proxy (`cdp://<id>` event payload). "__closed__" is the
+  /// proxy's sentinel for a socket close/error — fail every in-flight command so callers unblock.
+  private onFrame(data: string): void {
+    if (data === "__closed__") {
+      for (const p of this.pending.values()) p.reject(new Error("CDP connection closed"));
+      this.pending.clear();
+      return;
+    }
+    let msg: CdpMessage;
+    try {
+      msg = JSON.parse(data) as CdpMessage;
+    } catch {
+      return;
+    }
+    if (typeof msg.id === "number" && this.pending.has(msg.id)) {
+      const p = this.pending.get(msg.id)!;
+      this.pending.delete(msg.id);
+      if (msg.error) p.reject(new Error(msg.error.message ?? "CDP error"));
+      else p.resolve((msg.result ?? {}) as Json);
+    } else if (msg.method) {
+      for (const cb of this.listeners.get(msg.method) ?? []) cb((msg.params ?? {}) as Json);
+    }
+  }
+
+  /// Open the CDP socket THROUGH RUST (the webview can't open Chrome's ws:// itself — a page's
+  /// WebSocket carries an Origin header and the CEF webview blocks the raw connection). Rust
+  /// relays frames on the `cdp://<id>` event.
+  static async connect(url: string): Promise<Cdp> {
+    const id = await cdpConnect(url);
+    const cdp = new Cdp(id);
+    cdp.unlisten = await listen<string>(`cdp://${id}`, (ev) => cdp.onFrame(ev.payload));
+    return cdp;
   }
 
   on(method: string, cb: (p: Json) => void): void {
@@ -89,12 +107,11 @@ class Cdp {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      try {
-        this.ws.send(JSON.stringify(sess ? { id, method, params, sessionId: sess } : { id, method, params }));
-      } catch (e) {
+      const frame = JSON.stringify(sess ? { id, method, params, sessionId: sess } : { id, method, params });
+      cdpSend(this.connId, frame).catch((e) => {
         this.pending.delete(id);
         reject(e instanceof Error ? e : new Error(String(e)));
-      }
+      });
     });
   }
 
@@ -139,10 +156,12 @@ class Cdp {
 
   close(): void {
     try {
-      this.ws.close();
+      this.unlisten?.();
     } catch {
-      /* already closed */
+      /* already detached */
     }
+    this.unlisten = null;
+    void cdpClose(this.connId);
     for (const p of this.pending.values()) p.reject(new Error("CDP closed"));
     this.pending.clear();
     this.listeners.clear();
@@ -329,7 +348,15 @@ export function createCdpBrowserLayer(url: string): Layer {
       await cdp.send("Page.enable");
       await cdp.send("DOM.enable");
       await cdp.send("Runtime.enable");
-      await cdp.send("Page.navigate", { url }); // the headless browser starts blank; load the URL
+      // Headless Chrome composites nothing until it has a viewport, so without this it emits no
+      // screencast frames at all (the canvas stayed black). Proven against real Chrome in the
+      // CDP spike. A fixed size is fine — the canvas scales to fit and input coords are rescaled.
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 1366,
+        height: 900,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
 
       cdp.on("Page.screencastFrame", (p) => {
         const data = p.data as string | undefined;
@@ -337,7 +364,12 @@ export function createCdpBrowserLayer(url: string): Layer {
         if (data) paint(data);
         if (cdp && sessionId != null) void cdp.send("Page.screencastFrameAck", { sessionId });
       });
+      // Order matters: start the screencast BEFORE navigating so the page load repaints INTO the
+      // cast. A page that finished painting before startScreencast emits no first frame in
+      // headless → black canvas. Proven order (spike, reproduced 3/3): metrics → startScreencast
+      // → navigate.
       await cdp.send("Page.startScreencast", { format: "jpeg", quality: 60, maxWidth: 1600, maxHeight: 1200 });
+      await cdp.send("Page.navigate", { url });
       setStatus(t("cdp.embedded"));
     } catch (e) {
       // The webview WebSocket API hides the HTTP status from JS, so "CDP WebSocket failed to

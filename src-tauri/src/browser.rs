@@ -8,11 +8,17 @@
 //! the page via Page.startScreencast; C1 just proves "the AI can touch elements".
 
 use base64::Engine;
+use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::{self, Sender};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter};
+use tungstenite::Message;
 
 /// Per-OS candidate paths for a Chromium-family browser, most-preferred first.
 fn chrome_candidates() -> Vec<&'static str> {
@@ -308,6 +314,108 @@ fn ws_handshake(ws_url: &str, origin: Option<&str>) -> String {
             }
         }
         Err(e) => format!("read failed: {e}"),
+    }
+}
+
+// --- CDP WebSocket proxy (Rust owns the socket; the webview can't) --------------------
+//
+// The webview cannot open Chrome's CDP WebSocket itself: a page's `WebSocket` always carries
+// an Origin header AND the CEF webview blocks the raw ws:// connection regardless — so even
+// with --remote-allow-origins=* set, the frontend `new WebSocket()` fails ("CDP WebSocket
+// failed to open"). Verified in spike: with the flag, a NATIVE client's handshake returns 101
+// for every webview origin; WITHOUT an Origin header it returns 101 for ANY Chrome version,
+// flag or not. So Rust opens the socket (no Origin) and relays frames to/from the frontend over
+// Tauri commands (cdp_send/cdp_close) + a per-connection event (`cdp://<id>`). This makes the
+// embedded browser robust to Chrome version, the Origin allowlist, and the webview WS policy.
+
+/// Outgoing control for a proxied connection's owner thread.
+enum CdpOut {
+    Send(String),
+    Close,
+}
+
+/// id → outgoing sender for each live CDP proxy connection.
+#[derive(Default)]
+pub struct CdpProxies(pub Mutex<HashMap<u32, Sender<CdpOut>>>);
+
+static CDP_NEXT_ID: AtomicU32 = AtomicU32::new(1);
+
+/// Open a CDP WebSocket to `ws_url` from Rust and return a connection id. A background thread
+/// owns the socket: it forwards each text frame to the frontend as a `cdp://<id>` event and
+/// writes outgoing frames queued by `cdp_send`. On a socket close/error it emits `cdp://<id>`
+/// with the sentinel payload "__closed__". Tear down with `cdp_close`.
+#[tauri::command]
+pub fn cdp_connect(
+    app: AppHandle,
+    state: tauri::State<'_, CdpProxies>,
+    ws_url: String,
+) -> Result<u32, String> {
+    let (mut sock, _resp) = tungstenite::connect(&ws_url).map_err(|e| e.to_string())?;
+    // Short read timeout so the owner thread interleaves reads with queued writes (no separate
+    // write half in sync tungstenite). ws:// ⇒ the stream is Plain (no TLS feature pulled in).
+    if let tungstenite::stream::MaybeTlsStream::Plain(s) = sock.get_ref() {
+        s.set_read_timeout(Some(Duration::from_millis(40))).ok();
+    }
+    let (tx, rx) = mpsc::channel::<CdpOut>();
+    let id = CDP_NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    state.0.lock().unwrap().insert(id, tx);
+
+    let ev = format!("cdp://{id}");
+    std::thread::spawn(move || {
+        loop {
+            // 1) drain queued outgoing frames
+            loop {
+                match rx.try_recv() {
+                    Ok(CdpOut::Send(t)) => {
+                        if sock.send(Message::Text(t.into())).is_err() {
+                            app.emit(&ev, "__closed__").ok();
+                            return;
+                        }
+                    }
+                    Ok(CdpOut::Close) => {
+                        sock.close(None).ok();
+                        return;
+                    }
+                    Err(mpsc::TryRecvError::Empty) => break,
+                    Err(mpsc::TryRecvError::Disconnected) => return,
+                }
+            }
+            // 2) read one frame (times out ~40ms so writes aren't starved)
+            match sock.read() {
+                Ok(Message::Text(t)) => {
+                    app.emit(&ev, t.to_string()).ok();
+                }
+                Ok(Message::Close(_)) => {
+                    app.emit(&ev, "__closed__").ok();
+                    return;
+                }
+                Ok(_) => {}
+                Err(tungstenite::Error::Io(e))
+                    if e.kind() == std::io::ErrorKind::WouldBlock
+                        || e.kind() == std::io::ErrorKind::TimedOut => {}
+                Err(_) => {
+                    app.emit(&ev, "__closed__").ok();
+                    return;
+                }
+            }
+        }
+    });
+    Ok(id)
+}
+
+/// Queue a raw CDP JSON frame to be written to connection `id`.
+#[tauri::command]
+pub fn cdp_send(state: tauri::State<'_, CdpProxies>, id: u32, data: String) -> Result<(), String> {
+    let g = state.0.lock().unwrap();
+    let tx = g.get(&id).ok_or("no such CDP connection")?;
+    tx.send(CdpOut::Send(data)).map_err(|e| e.to_string())
+}
+
+/// Close connection `id` and drop it from the registry.
+#[tauri::command]
+pub fn cdp_close(state: tauri::State<'_, CdpProxies>, id: u32) {
+    if let Some(tx) = state.0.lock().unwrap().remove(&id) {
+        let _ = tx.send(CdpOut::Close);
     }
 }
 
