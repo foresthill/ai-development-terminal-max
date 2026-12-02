@@ -58,9 +58,8 @@ export interface Agent {
   running: boolean; // true once the agent command was launched here (for resume)
   manualTitle: boolean; // true once the user renames; stops dir-derived titles
   priority: number; // 0 none · 1 low · 2 mid · 3 high — drives size/color emphasis
-  color: string | null; // manual per-window tint (hex) for the header/frame; null = none
-  element: Element; // 五行 identity (木火土金水) → neon colour, to tell windows apart at a glance
-  spin: Spin; // neon ring direction: "cw" = 発散/創造, "ccw" = 収斂/安定 (click the chip to flip)
+  element: Element; // 五行 identity (木火土金水): the ONE per-window colour (card wash + neon ring)
+  spin: Spin; // neon ring direction: "cw" = 発散/創造, "ccw" = 収斂/安定 (set via the 五行 chip)
   layers: Layer[];
   active: number; // index of front layer
   cardEl: HTMLElement;
@@ -68,8 +67,7 @@ export interface Agent {
   stackEl: HTMLElement;
   titleEl: HTMLElement;
   prioEl: HTMLButtonElement; // ● priority flag: click cycles none→low→mid→high
-  elemEl: HTMLButtonElement; // 五行 chip (木火土金水): shows the element colour; click flips spin
-  colorEl: HTMLButtonElement; // ◑ colour swatch: click opens the per-window tint picker
+  elemEl: HTMLButtonElement; // 五行 chip (木火土金水): window identity colour; click opens the chooser
   branchEl: HTMLElement;
   cpuEl: HTMLElement;
   agentSel: HTMLButtonElement; // ▾ caret: opens the CLI chooser (hidden when 1 preset)
@@ -896,19 +894,12 @@ export function createAgent(index: number): Agent {
   prioEl.textContent = "○";
   prioEl.title = t("tip.priority");
 
-  // 五行 chip (木火土金水): a per-window identity colour so windows are distinguishable at a
-  // glance. The glyph/colour is set on render from agent.element; clicking it flips the neon
-  // ring's spin direction (発散↔収斂). Sits just right of the priority flag.
+  // 五行 chip (木火土金水): the ONE per-window identity control. The glyph/colour is set on
+  // render from agent.element (which drives the whole window's tint + neon); clicking it opens
+  // a chooser to pick the element (= colour = meaning) and flip the spin. Right of the ● flag.
   const elemEl = document.createElement("button");
   elemEl.className = "agent-elem";
   elemEl.title = t("tip.element");
-
-  // ◑ colour swatch: click opens a picker to tint this window's header/frame.
-  // The swatch shows the current colour (or an empty outline for "none"); render
-  // sets its background from agent.color.
-  const colorEl = document.createElement("button");
-  colorEl.className = "agent-color-btn";
-  colorEl.title = t("tip.color");
 
   const titleEl = document.createElement("div");
   titleEl.className = "agent-title";
@@ -961,7 +952,6 @@ export function createAgent(index: number): Agent {
 
   titleRow.appendChild(prioEl);
   titleRow.appendChild(elemEl);
-  titleRow.appendChild(colorEl);
   titleRow.appendChild(titleEl);
   titleRow.appendChild(pickEl); // folder buttons sit right next to the agent name
   titleRow.appendChild(openDirEl);
@@ -1004,9 +994,8 @@ export function createAgent(index: number): Agent {
     running: false,
     manualTitle: false,
     priority: 0,
-    color: null,
     element: elementAt(index), // windows cycle 木→火→土→金→水 so neighbours differ
-    spin: "cw", // default: clockwise (発散/創造); click the chip to flip to ccw (収斂/安定)
+    spin: "cw", // default: clockwise (発散/創造); flip to ccw (収斂/安定) via the chip chooser
     layers: [],
     active: 0,
     cardEl,
@@ -1015,7 +1004,6 @@ export function createAgent(index: number): Agent {
     titleEl,
     prioEl,
     elemEl,
-    colorEl,
     branchEl,
     cpuEl,
     agentSel,

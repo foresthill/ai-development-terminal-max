@@ -1144,6 +1144,52 @@ body {
   border-radius: inherit;
 }
 
+/* 五行 chooser popup: a row of element glyphs + a spin-direction toggle */
+.popmenu-elements {
+  padding: 8px;
+  min-width: 150px;
+}
+.elem-swatches {
+  display: flex;
+  gap: 4px;
+}
+.elem-swatch {
+  flex: 1 1 0;
+  aspect-ratio: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  text-shadow: 0 0 8px currentColor;
+  transition: background 0.12s;
+}
+.elem-swatch:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.elem-swatch.active {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.elem-spin {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 0 0 5px 5px;
+}
+.elem-spin:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
 /* colour picker popup: a row of swatches */
 .popmenu-swatches {
   display: flex;

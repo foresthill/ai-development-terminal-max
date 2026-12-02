@@ -115,6 +115,7 @@ import { GUARD_PRESETS } from "./guard";
 import { ThemeId } from "./theme";
 import { WindowStyle } from "./window-style";
 import { t, Lang, getLang } from "./i18n";
+import { type Element, type Spin, ELEMENTS, elementColor, elementGlyph, elementLabel } from "./elements";
 import { getVersion } from "@tauri-apps/api/app";
 
 const HELP_JA = `
@@ -561,28 +562,20 @@ export function toast(message: string, kind: "info" | "error" = "info") {
 /// Small popup menu anchored under `anchor`, right-aligned to it. Picks call
 /// `onPick(value)` and close; click-away or Escape closes without picking. Used
 /// for the per-agent CLI chooser (the ▾ caret next to ▶).
-// Curated per-window tint palette — distinct hues that read on the dark theme.
-export const AGENT_COLORS = [
-  "#7aa2f7", // blue
-  "#2ac3de", // cyan
-  "#9ece6a", // green
-  "#e0af68", // amber
-  "#ff9e64", // orange
-  "#f7768e", // red
-  "#bb9af7", // purple
-  "#c0caf5", // light
-];
 
-/// Swatch popup for the per-window colour. `current` is the active hex (or null);
-/// onPick gets a hex, or null for "none" (the ⌀ clear swatch).
-export function openColorMenu(
+/// 五行 chooser popup — the single per-window identity control. Picking an element sets the
+/// window's colour AND meaning AND energy (one feature, not a separate hex tint), and a spin
+/// row flips the neon ring's direction (発散 cw ↔ 収斂 ccw). `onElement`/`onSpin` fire the choice.
+export function openElementMenu(
   anchor: HTMLElement,
-  current: string | null,
-  onPick: (value: string | null) => void,
+  current: Element,
+  spin: Spin,
+  onElement: (e: Element) => void,
+  onSpin: (s: Spin) => void,
 ) {
   document.querySelector(".popmenu")?.remove();
   const menu = document.createElement("div");
-  menu.className = "popmenu popmenu-swatches";
+  menu.className = "popmenu popmenu-elements";
   const close = () => {
     menu.remove();
     document.removeEventListener("mousedown", onDoc, true);
@@ -597,24 +590,39 @@ export function openColorMenu(
       close();
     }
   };
-  const swatch = (color: string | null) => {
+
+  // Row of element swatches (glyph in its own colour); click picks that element.
+  const row = document.createElement("div");
+  row.className = "elem-swatches";
+  for (const el of ELEMENTS) {
     const b = document.createElement("button");
-    b.className = "swatch" + ((current ?? null) === color ? " active" : "");
-    if (color) b.style.background = color;
-    else {
-      b.classList.add("swatch-none"); // ⌀ = clear the colour
-      b.textContent = "⌀";
-    }
+    b.className = "elem-swatch" + (el === current ? " active" : "");
+    b.textContent = elementGlyph(el);
+    b.title = elementLabel(el);
+    b.style.color = elementColor(el);
+    b.style.borderColor = el === current ? elementColor(el) : "transparent";
     b.addEventListener("mousedown", (e) => e.stopPropagation());
     b.addEventListener("click", (e) => {
       e.stopPropagation();
       close();
-      onPick(color);
+      onElement(el);
     });
-    menu.appendChild(b);
-  };
-  swatch(null);
-  for (const c of AGENT_COLORS) swatch(c);
+    row.appendChild(b);
+  }
+  menu.appendChild(row);
+
+  // Spin toggle: shows the current direction + its meaning; click flips it.
+  const spinBtn = document.createElement("button");
+  spinBtn.className = "elem-spin";
+  spinBtn.textContent = spin === "cw" ? t("elem.cw") : t("elem.ccw");
+  spinBtn.addEventListener("mousedown", (e) => e.stopPropagation());
+  spinBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    close();
+    onSpin(spin === "cw" ? "ccw" : "cw");
+  });
+  menu.appendChild(spinBtn);
+
   document.body.appendChild(menu);
   const r = anchor.getBoundingClientRect();
   menu.style.top = `${r.bottom + 4}px`;

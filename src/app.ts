@@ -20,7 +20,6 @@ import {
   copyDebugLog,
   cycleRecomposite,
 } from "./agent";
-import { toggleSpin } from "./elements";
 import { Project } from "./project";
 import { createEditorLayer } from "./editor";
 import { createCdpBrowserLayer } from "./browser-controller";
@@ -41,7 +40,7 @@ import {
   openHelp,
   confirmModal,
   openMenu,
-  openColorMenu,
+  openElementMenu,
 } from "./ui";
 import { GUARD_PRESETS, effectiveDeny } from "./guard";
 import { t, getLang, setLang } from "./i18n";
@@ -616,20 +615,24 @@ export class App {
       e.stopPropagation();
       this.cyclePriority(agent);
     });
-    // 五行 chip: click flips the neon ring's spin direction (発散 cw ↔ 収斂 ccw).
+    // 五行 chip: the single per-window identity control. Opens a chooser to pick the element
+    // (= colour = meaning = energy) and flip the neon spin (発散 cw ↔ 収斂 ccw). render() persists.
     agent.elemEl.addEventListener("mousedown", (e) => e.stopPropagation());
     agent.elemEl.addEventListener("click", (e) => {
       e.stopPropagation();
-      agent.spin = toggleSpin(agent.spin);
-      this.render(); // render() persists + re-fits
-    });
-    agent.colorEl.addEventListener("mousedown", (e) => e.stopPropagation());
-    agent.colorEl.addEventListener("click", (e) => {
-      e.stopPropagation();
-      openColorMenu(agent.colorEl, agent.color, (c) => {
-        agent.color = c;
-        this.render();
-      });
+      openElementMenu(
+        agent.elemEl,
+        agent.element,
+        agent.spin,
+        (el) => {
+          agent.element = el;
+          this.render();
+        },
+        (s) => {
+          agent.spin = s;
+          this.render();
+        },
+      );
     });
     return agent;
   }

@@ -102,17 +102,12 @@ export function renderAll(c: RenderCtx) {
     const prio = agent.priority || 0;
     agent.cardEl.dataset.prio = String(prio);
     agent.prioEl.textContent = prio === 0 ? "○" : "●";
-    // Manual per-window tint: --agent-color drives the header tint + resting frame
-    // (CSS). The swatch button previews the current colour (empty ring for none).
-    const color = agent.color || null;
-    agent.cardEl.classList.toggle("has-color", !!color);
-    if (color) agent.cardEl.style.setProperty("--agent-color", color);
-    else agent.cardEl.style.removeProperty("--agent-color");
-    agent.colorEl.style.background = color ?? "transparent";
-    agent.colorEl.classList.toggle("is-set", !!color);
-    // 五行 identity + neon spin: --neon-color tints the working ring (styles.css), data-spin
-    // picks its direction, and the chip shows the element glyph in that colour.
+    // 五行 identity = the ONE per-window colour: the element drives BOTH the faint card/header
+    // wash (--agent-color, so each window reads as "this element" at a glance) AND the working
+    // neon ring (--neon-color). data-spin picks the ring direction; the chip shows the glyph.
     const neon = elementColor(agent.element);
+    agent.cardEl.classList.add("has-color");
+    agent.cardEl.style.setProperty("--agent-color", neon);
     agent.cardEl.style.setProperty("--neon-color", neon);
     agent.cardEl.dataset.spin = agent.spin;
     agent.elemEl.textContent = elementGlyph(agent.element);

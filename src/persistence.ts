@@ -88,8 +88,7 @@ export interface AgentSnap {
   running?: boolean; // was the agent command actually launched here?
   manualTitle: boolean;
   priority?: number; // window priority (0-3); absent = none
-  color?: string | null; // manual per-window tint (hex); absent/null = none
-  element?: string; // 五行 identity ("wood".."water"); absent = derive from index
+  element?: string; // 五行 identity ("wood".."water") — the one per-window colour; absent = by index
   spin?: string; // neon spin ("cw"|"ccw"); absent = "cw"
   active: number;
   layers: LayerSnap[];
@@ -158,7 +157,6 @@ export function buildSnapshot(projects: Project[], s: Settings): WorkspaceSnap {
         running: a.running,
         manualTitle: a.manualTitle,
         priority: a.priority,
-        color: a.color,
         element: a.element,
         spin: a.spin,
         active: a.active,
@@ -225,7 +223,6 @@ export function restoreProjects(
       agent.agentCmd = as.agentCmd || defaultAgentCmd;
       agent.running = !!as.running; // only resume agents that were actually running
       agent.priority = as.priority ?? 0;
-      agent.color = as.color ?? null;
       // 五行 identity + neon spin: keep the persisted values, else newAgent's index default.
       if (isElement(as.element)) agent.element = as.element;
       if (isSpin(as.spin)) agent.spin = as.spin;
