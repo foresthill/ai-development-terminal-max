@@ -7,6 +7,7 @@
 //! Zero bundled browser (方式A): nothing ships, we reuse the installed Chrome. C2 will embed
 //! the page via Page.startScreencast; C1 just proves "the AI can touch elements".
 
+use base64::Engine;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
@@ -228,6 +229,86 @@ pub fn browser_launch(url: String, headless: bool) -> Result<LaunchInfo, String>
     };
 
     Ok(LaunchInfo { pid, port, ws_url })
+}
+
+/// Diagnostic: attempt the real CDP WebSocket upgrade handshake to `ws_url` and report exactly
+/// what Chrome's DevTools endpoint answers. The browser `WebSocket` API hides the HTTP status
+/// from JS (every failure surfaces only as a generic onerror / close code 1006), so when the
+/// frontend can't open the CDP socket we probe from here — Rust controls the request headers —
+/// to learn the true cause:
+///   • `403` ⇒ Chrome rejected the Origin (the `--remote-allow-origins` allowlist).
+///   • connection refused / closed ⇒ Chrome isn't listening (died, or wrong port).
+///   • `101 Switching Protocols` ⇒ the handshake itself works from a native client, which points
+///     at a WEBVIEW-side restriction (mixed content, or the webview's WebSocket policy) rather
+///     than Chrome — i.e. the fix is to proxy CDP through Rust, not to touch the launch flags.
+/// `origin` is the webview's own origin (`location.origin`) so we reproduce the exact request the
+/// frontend makes; we also probe once WITHOUT an Origin header to compare the two.
+#[tauri::command]
+pub fn browser_ws_probe(ws_url: String, origin: String) -> String {
+    let with = ws_handshake(&ws_url, Some(&origin));
+    let without = ws_handshake(&ws_url, None);
+    format!("with Origin [{origin}] → {with}  |  without Origin → {without}")
+}
+
+/// Send one WebSocket upgrade request to `ws_url` (optionally with an `Origin` header) and return
+/// the response status line (plus any short body Chrome includes, e.g. the 403 reason). Used only
+/// by `browser_ws_probe`.
+fn ws_handshake(ws_url: &str, origin: Option<&str>) -> String {
+    let rest = match ws_url.strip_prefix("ws://") {
+        Some(r) => r,
+        None => return format!("unsupported scheme (expected ws://): {ws_url}"),
+    };
+    let (authority, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, "/"),
+    };
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((h, p)) => (h.to_string(), p.parse::<u16>().unwrap_or(0)),
+        None => (authority.to_string(), 0),
+    };
+    if port == 0 {
+        return format!("could not parse host:port from {authority}");
+    }
+    let mut stream = match TcpStream::connect((host.as_str(), port)) {
+        Ok(s) => s,
+        Err(e) => return format!("TCP connect refused/failed: {e}"),
+    };
+    stream.set_read_timeout(Some(Duration::from_secs(5))).ok();
+    stream.set_write_timeout(Some(Duration::from_secs(5))).ok();
+    // A syntactically valid (16-byte, base64) Sec-WebSocket-Key; we never validate the Accept —
+    // only the status line Chrome returns matters here.
+    let key = base64::engine::general_purpose::STANDARD.encode(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+            .to_le_bytes(),
+    );
+    let origin_line = match origin {
+        Some(o) => format!("Origin: {o}\r\n"),
+        None => String::new(),
+    };
+    let req = format!(
+        "GET {path} HTTP/1.1\r\nHost: {authority}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n{origin_line}\r\n"
+    );
+    if let Err(e) = stream.write_all(req.as_bytes()) {
+        return format!("write failed: {e}");
+    }
+    let mut buf = [0u8; 2048];
+    match stream.read(&mut buf) {
+        Ok(0) => "no response (connection closed by Chrome)".to_string(),
+        Ok(n) => {
+            let resp = String::from_utf8_lossy(&buf[..n]);
+            let status = resp.lines().next().unwrap_or("").trim().to_string();
+            let body = resp.split("\r\n\r\n").nth(1).unwrap_or("").trim();
+            if body.is_empty() {
+                status
+            } else {
+                format!("{status} — {}", body.chars().take(160).collect::<String>())
+            }
+        }
+        Err(e) => format!("read failed: {e}"),
+    }
 }
 
 /// Kill a browser process previously launched by browser_launch (best-effort).

@@ -71,6 +71,7 @@ pub fn run() {
             browser::browser_detect,
             browser::browser_launch,
             browser::browser_close,
+            browser::browser_ws_probe,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

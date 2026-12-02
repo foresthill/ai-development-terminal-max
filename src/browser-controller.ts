@@ -22,6 +22,11 @@ export const browserDetect = (): Promise<string | null> => invoke("browser_detec
 export const browserLaunch = (url: string, headless: boolean): Promise<LaunchInfo> =>
   invoke("browser_launch", { url, headless });
 export const browserClose = (pid: number): Promise<void> => invoke("browser_close", { pid });
+/// Diagnostic: ask Rust to attempt the real CDP WebSocket handshake (the webview WebSocket API
+/// hides the HTTP status from JS), so a failed connect can report WHY — 403 (Origin), refused
+/// (Chrome died), or 101 (handshake fine from native ⇒ a webview-side restriction).
+export const browserWsProbe = (wsUrl: string, origin: string): Promise<string> =>
+  invoke("browser_ws_probe", { wsUrl, origin });
 
 // --- Minimal CDP client over a WebSocket (commands + events) ------------------------
 interface CdpMessage {
@@ -310,9 +315,11 @@ export function createCdpBrowserLayer(url: string): Layer {
       setStatus(t("cdp.noChrome"), false);
       return;
     }
+    let wsUrl: string | null = null;
     try {
       const info = await browserLaunch("about:blank", true); // attach first, then navigate to `url`
       layer.cdpPid = info.pid;
+      wsUrl = info.ws_url;
       cdp = await Cdp.connect(info.ws_url);
       layer.cleanup = () => {
         cdp?.close();
@@ -333,8 +340,19 @@ export function createCdpBrowserLayer(url: string): Layer {
       await cdp.send("Page.startScreencast", { format: "jpeg", quality: 60, maxWidth: 1600, maxHeight: 1200 });
       setStatus(t("cdp.embedded"));
     } catch (e) {
-      setStatus(t("cdp.attachFail", String(e)), false);
-      toast(t("cdp.attachFail", String(e)), "error");
+      // The webview WebSocket API hides the HTTP status from JS, so "CDP WebSocket failed to
+      // open" alone can't tell us why. If we had a ws_url, probe the handshake from Rust to
+      // surface the real cause (403 Origin / refused / 101 ⇒ webview-side block).
+      let detail = String(e);
+      if (wsUrl) {
+        try {
+          detail += ` [probe: ${await browserWsProbe(wsUrl, location.origin)}]`;
+        } catch {
+          /* probe itself failed — keep the original error */
+        }
+      }
+      setStatus(t("cdp.attachFail", detail), false);
+      toast(t("cdp.attachFail", detail), "error");
     }
   })();
 
