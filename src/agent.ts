@@ -28,7 +28,8 @@ export interface Layer {
   // terminal config captured for lazy spawn
   shell?: string;
   args?: string[];
-  cwd?: string | null;
+  cwd?: string | null; // spawn dir captured at creation (the lazy-spawn source)
+  liveCwd?: string | null; // where THIS tab's shell actually is now (after `cd`); persisted per-tab
   autoRun?: string; // typed into the interactive shell once spawned (e.g. "claude")
   lastOutput?: number; // performance.now() of the last PTY output (for idle status)
   iframe?: HTMLIFrameElement;

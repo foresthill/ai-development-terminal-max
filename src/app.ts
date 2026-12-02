@@ -264,26 +264,27 @@ export class App {
   /// Sample each agent's CPU% (process subtree) and live cwd; update badge and,
   /// display-only, follow `cd` in the path field + branch (no respawn).
   private async pollStats() {
-    const items: { agent: Agent; pid: number; quiet: boolean }[] = [];
+    // Sample EVERY started terminal layer (tab) so each tab tracks its OWN live cwd —
+    // that per-tab cwd is what we persist and restore to. The agent-level badge / neon /
+    // address bar still come from the agent's PRIMARY tab (the active terminal, else the
+    // first started one), exactly as before.
+    const items: { agent: Agent; layer: Layer; pid: number }[] = [];
+    const primaryOf = new Map<Agent, Layer>();
     const now = performance.now();
     for (const p of this.projects)
       for (const a of p.agents) {
-        // Use a started terminal layer (prefer the active one) — the primary may
-        // be unstarted if the user switched to a shell layer.
         const active = a.layers[a.active];
-        const term =
+        const primary =
           active?.kind === "terminal" && active.pty
             ? active
             : a.layers.find((l) => l.kind === "terminal" && l.pty);
-        const pid = term?.pty?.pid;
-        // The amber "waiting" tint is finalized after we know each subtree's
-        // process count (below) — agents with no live terminal are never amber.
-        if (pid) {
-          const quiet = !term?.lastOutput || now - term.lastOutput > 1500;
-          items.push({ agent: a, pid, quiet });
-        } else {
+        if (!primary?.pty) {
           a.cardEl.classList.remove("waiting", "working");
+          continue;
         }
+        primaryOf.set(a, primary);
+        for (const l of a.layers)
+          if (l.kind === "terminal" && l.pty) items.push({ agent: a, layer: l, pid: l.pty.pid });
       }
     if (!items.length) {
       this.totalEl.textContent = "";
@@ -291,14 +292,23 @@ export class App {
     }
     try {
       const stats = await agentStats(items.map((x) => x.pid));
-      let sumCpu = 0;
-      let sumMem = 0;
-      let n = 0;
+      const statOf = new Map<Layer, (typeof stats)[number]>();
       items.forEach((x, i) => {
         const s = stats[i];
         if (!s) return;
-        x.agent.cpu = s.cpu;
-        x.agent.cpuEl.textContent = `⚡${Math.round(s.cpu)}% · ${fmtMem(s.mem)}`;
+        statOf.set(x.layer, s);
+        // Per-tab live cwd (after `cd`). DISPLAY/PERSIST source for this tab; we never
+        // touch the layer's spawn `cwd` here. Only record a non-empty sample.
+        if (s.cwd) x.layer.liveCwd = s.cwd;
+      });
+      let sumCpu = 0;
+      let sumMem = 0;
+      let n = 0;
+      for (const [a, primary] of primaryOf) {
+        const s = statOf.get(primary);
+        if (!s) continue;
+        a.cpu = s.cpu;
+        a.cpuEl.textContent = `⚡${Math.round(s.cpu)}% · ${fmtMem(s.mem)}`;
         sumCpu += s.cpu;
         sumMem += s.mem;
         n++;
@@ -307,36 +317,25 @@ export class App {
         // would spin forever. CPU is the honest proxy: idle-at-prompt ≈ ~0%, generating
         // / running a tool spikes. Hysteresis (keep lit WORK_HOLD_MS after the last busy
         // sample) smooths the 2s poll so the ring doesn't flicker on/off.
-        if (x.agent.running && s.procs > 1 && s.cpu >= WORK_CPU) {
-          x.agent.workingUntil = now + WORK_HOLD_MS;
-        }
-        const working = x.agent.running && s.procs > 1 && (x.agent.workingUntil ?? 0) > now;
-        x.agent.cardEl.classList.toggle("working", working);
+        if (a.running && s.procs > 1 && s.cpu >= WORK_CPU) a.workingUntil = now + WORK_HOLD_MS;
+        const working = a.running && s.procs > 1 && (a.workingUntil ?? 0) > now;
+        a.cardEl.classList.toggle("working", working);
         // "waiting" (amber, static): launched and settled quietly with its command still
         // running — and not currently working. Exiting to an idle shell (procs == 1) clears it.
-        const waiting = !working && x.agent.running && x.quiet && s.procs > 1;
-        x.agent.cardEl.classList.toggle("waiting", waiting);
-        // Show where the shell has `cd`'d to — DISPLAY ONLY. We must NOT touch
-        // agent.cwd (the user-set working dir, which is the spawn source for new
-        // shell layers + restore, and the persisted value): overwriting it here made
-        // new shells/restores spawn in a drifted dir, reverted the user's path edits,
-        // and — once the user re-corrected the path — respawned the primary (claude)
-        // layer, killing its session/venv. Surface the live dir as a tooltip + a
-        // subtle "drift" marker on the path field when it differs from the set cwd.
+        const quiet = !primary.lastOutput || now - primary.lastOutput > 1500;
+        const waiting = !working && a.running && quiet && s.procs > 1;
+        a.cardEl.classList.toggle("waiting", waiting);
+        // Agent-level live cwd = the primary tab's. Address bar follows it — DISPLAY ONLY;
+        // we never touch agent.cwd (the spawn source) here, and assign .value directly (no
+        // 'change' event), so this can never respawn the agent. Skip while the user edits.
         if (s.cwd) {
-          x.agent.liveCwd = s.cwd;
-          // Address bar follows the shell: show where it actually is now. DISPLAY
-          // ONLY — we never touch agent.cwd (the spawn source for new shell layers +
-          // restore) and we assign .value directly (no 'change' event), so this can
-          // never respawn the agent. Skip while the user is editing the field.
-          if (document.activeElement !== x.agent.pathEl) fitPathTail(x.agent.pathEl, s.cwd);
-          const drift = !!x.agent.cwd && s.cwd !== x.agent.cwd;
-          x.agent.pathEl.classList.toggle("drift", drift);
-          // When the live dir differs, the field shows the live dir; the tooltip
-          // names the set/spawn dir so it's clear where new shells will start.
-          x.agent.pathEl.title = drift ? t("agent.setDir", x.agent.cwd!) : "";
+          a.liveCwd = s.cwd;
+          if (document.activeElement !== a.pathEl) fitPathTail(a.pathEl, s.cwd);
+          const drift = !!a.cwd && s.cwd !== a.cwd;
+          a.pathEl.classList.toggle("drift", drift);
+          a.pathEl.title = drift ? t("agent.setDir", a.cwd!) : "";
         }
-      });
+      }
       // Running total across every live agent (all projects). CPU% is summed
       // across cores, so it can exceed 100%.
       this.totalEl.textContent = n ? `Σ ⚡${Math.round(sumCpu)}% · ${fmtMem(sumMem)}` : "";

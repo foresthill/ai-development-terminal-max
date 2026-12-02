@@ -9,6 +9,16 @@ const STORE_KEY = "aidt-workspace";
 const PROJECTS_KEY = "aidt-projects";
 const SAVES_KEY = "aidt-saves";
 
+/// Which dir to PERSIST for a window/tab: where it ACTUALLY is now (live cwd, after any
+/// `cd`), else its spawn dir — so reopening lands where you left off. `||` so an empty live
+/// cwd falls back instead of persisting "".
+export const persistCwd = (live: string | null | undefined, spawn: string | null | undefined): string | null =>
+  live || spawn || null;
+
+/// Which dir a RESTORED tab spawns in: its own saved cwd, else the agent's dir, else none.
+export const restoreCwd = (layer: string | null | undefined, agent: string | null | undefined): string | null =>
+  layer ?? agent ?? null;
+
 /// Named save slots (game-save style): a full workspace snapshot under a name.
 export interface NamedSave {
   name: string;
@@ -79,7 +89,7 @@ export interface AgentPresetSnap {
   cmd: string;
 }
 
-export interface LayerSnap { kind: "terminal" | "browser"; title: string; url?: string }
+export interface LayerSnap { kind: "terminal" | "browser"; title: string; url?: string; cwd?: string | null }
 export interface AgentSnap {
   title: string;
   cwd: string | null;
@@ -151,7 +161,11 @@ export function buildSnapshot(projects: Project[], s: Settings): WorkspaceSnap {
       isGit: p.isGit,
       agents: p.agents.map((a) => ({
         title: a.title,
-        cwd: a.cwd,
+        // Persist where the window ACTUALLY IS (its live cwd, after any `cd`), not the
+        // original set/spawn dir — so reopening lands where you left off, matching the
+        // address bar. We only change what is SAVED here; agent.cwd stays untouched during
+        // the session (the poll must never overwrite it — doing so used to respawn claude).
+        cwd: persistCwd(a.liveCwd, a.cwd),
         branch: a.branch,
         agentCmd: a.agentCmd,
         running: a.running,
@@ -167,6 +181,8 @@ export function buildSnapshot(projects: Project[], s: Settings): WorkspaceSnap {
             kind: l.kind as "terminal" | "browser",
             title: l.title,
             url: l.iframe?.src,
+            // Per-tab: where THIS tab actually is (live cwd after `cd`), else its spawn dir.
+            cwd: persistCwd(l.liveCwd, l.cwd),
           })),
       })),
     })),
@@ -230,10 +246,13 @@ export function restoreProjects(
       b.refreshBranch(agent);
       for (let li = 0; li < (as.layers ?? []).length; li++) {
         const ls = as.layers[li];
+        // Per-tab cwd: each tab reopens where it actually was (its own live cwd), falling
+        // back to the agent's dir for older snapshots that didn't record a per-tab cwd.
+        const layerCwd = restoreCwd(ls.cwd, as.cwd);
         let layer: Layer;
         if (ls.kind === "browser") layer = b.createBrowserLayer(ls.url || "http://localhost:3000");
-        else if (li === 0) layer = b.primaryLayer(as.cwd ?? null, agent.agentCmd, agent.running);
-        else layer = b.shellLayer(as.cwd ?? null);
+        else if (li === 0) layer = b.primaryLayer(layerCwd, agent.agentCmd, agent.running);
+        else layer = b.shellLayer(layerCwd);
         agent.layers.push(layer);
         agent.stackEl.appendChild(layer.el);
         if (layer.kind === "terminal") b.observeLayer(layer);
