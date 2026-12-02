@@ -12,6 +12,7 @@ import { findPathSpans } from "./paths";
 import { registerCsiGuards } from "./terminal-guards";
 import { getTermTheme } from "./theme";
 import { t } from "./i18n";
+import { type Element, type Spin, elementAt } from "./elements";
 
 export type LayerKind = "terminal" | "browser" | "subagent" | "editor";
 
@@ -58,6 +59,8 @@ export interface Agent {
   manualTitle: boolean; // true once the user renames; stops dir-derived titles
   priority: number; // 0 none · 1 low · 2 mid · 3 high — drives size/color emphasis
   color: string | null; // manual per-window tint (hex) for the header/frame; null = none
+  element: Element; // 五行 identity (木火土金水) → neon colour, to tell windows apart at a glance
+  spin: Spin; // neon ring direction: "cw" = 発散/創造, "ccw" = 収斂/安定 (click the chip to flip)
   layers: Layer[];
   active: number; // index of front layer
   cardEl: HTMLElement;
@@ -65,6 +68,7 @@ export interface Agent {
   stackEl: HTMLElement;
   titleEl: HTMLElement;
   prioEl: HTMLButtonElement; // ● priority flag: click cycles none→low→mid→high
+  elemEl: HTMLButtonElement; // 五行 chip (木火土金水): shows the element colour; click flips spin
   colorEl: HTMLButtonElement; // ◑ colour swatch: click opens the per-window tint picker
   branchEl: HTMLElement;
   cpuEl: HTMLElement;
@@ -892,6 +896,13 @@ export function createAgent(index: number): Agent {
   prioEl.textContent = "○";
   prioEl.title = t("tip.priority");
 
+  // 五行 chip (木火土金水): a per-window identity colour so windows are distinguishable at a
+  // glance. The glyph/colour is set on render from agent.element; clicking it flips the neon
+  // ring's spin direction (発散↔収斂). Sits just right of the priority flag.
+  const elemEl = document.createElement("button");
+  elemEl.className = "agent-elem";
+  elemEl.title = t("tip.element");
+
   // ◑ colour swatch: click opens a picker to tint this window's header/frame.
   // The swatch shows the current colour (or an empty outline for "none"); render
   // sets its background from agent.color.
@@ -949,6 +960,7 @@ export function createAgent(index: number): Agent {
   openDirEl.title = t("tip.openDir");
 
   titleRow.appendChild(prioEl);
+  titleRow.appendChild(elemEl);
   titleRow.appendChild(colorEl);
   titleRow.appendChild(titleEl);
   titleRow.appendChild(pickEl); // folder buttons sit right next to the agent name
@@ -993,6 +1005,8 @@ export function createAgent(index: number): Agent {
     manualTitle: false,
     priority: 0,
     color: null,
+    element: elementAt(index), // windows cycle 木→火→土→金→水 so neighbours differ
+    spin: "cw", // default: clockwise (発散/創造); click the chip to flip to ccw (収斂/安定)
     layers: [],
     active: 0,
     cardEl,
@@ -1000,6 +1014,7 @@ export function createAgent(index: number): Agent {
     stackEl,
     titleEl,
     prioEl,
+    elemEl,
     colorEl,
     branchEl,
     cpuEl,

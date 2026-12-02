@@ -2,6 +2,7 @@
 // decks), and the macro golden-spiral view. Driven by a RenderCtx the App builds,
 // so this module holds no state.
 import { Agent } from "./agent";
+import { elementColor, elementGlyph } from "./elements";
 import { Project, goldenSpiral, goldenSpiralPath } from "./project";
 import { SavedProject } from "./persistence";
 import { t } from "./i18n";
@@ -109,6 +110,13 @@ export function renderAll(c: RenderCtx) {
     else agent.cardEl.style.removeProperty("--agent-color");
     agent.colorEl.style.background = color ?? "transparent";
     agent.colorEl.classList.toggle("is-set", !!color);
+    // 五行 identity + neon spin: --neon-color tints the working ring (styles.css), data-spin
+    // picks its direction, and the chip shows the element glyph in that colour.
+    const neon = elementColor(agent.element);
+    agent.cardEl.style.setProperty("--neon-color", neon);
+    agent.cardEl.dataset.spin = agent.spin;
+    agent.elemEl.textContent = elementGlyph(agent.element);
+    agent.elemEl.style.color = neon;
     if (agent.titleEl.contentEditable !== "true" && agent.titleEl.textContent !== agent.title)
       agent.titleEl.textContent = agent.title; // only when changed (don't disrupt dblclick)
     agent.branchEl.textContent = agent.branch ? `⎇ ${agent.branch}` : "";

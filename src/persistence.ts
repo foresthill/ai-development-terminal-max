@@ -2,6 +2,7 @@
 // objects from a loaded snapshot.
 import { Project, createProject } from "./project";
 import { Agent, Layer } from "./agent";
+import { isElement, isSpin } from "./elements";
 import { PermMode } from "./render";
 
 const STORE_KEY = "aidt-workspace";
@@ -88,6 +89,8 @@ export interface AgentSnap {
   manualTitle: boolean;
   priority?: number; // window priority (0-3); absent = none
   color?: string | null; // manual per-window tint (hex); absent/null = none
+  element?: string; // 五行 identity ("wood".."water"); absent = derive from index
+  spin?: string; // neon spin ("cw"|"ccw"); absent = "cw"
   active: number;
   layers: LayerSnap[];
 }
@@ -156,6 +159,8 @@ export function buildSnapshot(projects: Project[], s: Settings): WorkspaceSnap {
         manualTitle: a.manualTitle,
         priority: a.priority,
         color: a.color,
+        element: a.element,
+        spin: a.spin,
         active: a.active,
         layers: a.layers
           // subagent + editor layers are ephemeral (editor holds a live buffer), never persisted
@@ -221,6 +226,9 @@ export function restoreProjects(
       agent.running = !!as.running; // only resume agents that were actually running
       agent.priority = as.priority ?? 0;
       agent.color = as.color ?? null;
+      // 五行 identity + neon spin: keep the persisted values, else newAgent's index default.
+      if (isElement(as.element)) agent.element = as.element;
+      if (isSpin(as.spin)) agent.spin = as.spin;
       b.fillAgentSelect(agent);
       b.refreshBranch(agent);
       for (let li = 0; li < (as.layers ?? []).length; li++) {

@@ -976,12 +976,14 @@ body {
   inset: 0;
   border-radius: 10px;
   padding: 2px;
+  /* --neon-color is the window's 五行 element tint (set per-agent on render); falls back to
+     the theme accent. The comet keeps a brighter leading tip for direction legibility. */
   background: conic-gradient(
     from var(--neon-angle),
     transparent 0deg 285deg,
-    color-mix(in srgb, var(--accent) 45%, transparent) 318deg,
-    var(--accent) 342deg,
-    #9ece6a 352deg,
+    color-mix(in srgb, var(--neon-color, var(--accent)) 45%, transparent) 318deg,
+    var(--neon-color, var(--accent)) 342deg,
+    color-mix(in srgb, var(--neon-color, var(--accent)) 35%, white) 352deg,
     transparent 360deg
   );
   /* Show only the 2px border ring (XOR the content-box out of the border-box). */
@@ -993,6 +995,11 @@ body {
   z-index: 3;
   animation: neon-rotate 1.8s linear infinite;
 }
+/* Spin direction (user cue): cw = 発散/創造, ccw = 収斂/安定. Toggled by the 五行 chip,
+   persisted per window. Reverse just runs the same keyframe backwards. */
+.agent[data-spin="ccw"].working::after {
+  animation-direction: reverse;
+}
 @keyframes neon-rotate {
   to {
     --neon-angle: 360deg;
@@ -1002,6 +1009,22 @@ body {
   .agent.working::after {
     animation: none;
   }
+}
+
+/* 五行 chip (木火土金水): per-window identity colour + click target to flip the neon spin.
+   Mirrors the .agent-prio chip's compact look; its colour is set inline on render. */
+.agent-elem {
+  border: 0;
+  background: transparent;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.85;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+.agent-elem:hover {
+  opacity: 1;
 }
 
 /* ---- window priority (● flag in the header cycles none→low→mid→high) ---- */

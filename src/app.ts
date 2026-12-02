@@ -20,6 +20,7 @@ import {
   copyDebugLog,
   cycleRecomposite,
 } from "./agent";
+import { toggleSpin } from "./elements";
 import { Project } from "./project";
 import { createEditorLayer } from "./editor";
 import { createCdpBrowserLayer } from "./browser-controller";
@@ -614,6 +615,13 @@ export class App {
     agent.prioEl.addEventListener("click", (e) => {
       e.stopPropagation();
       this.cyclePriority(agent);
+    });
+    // 五行 chip: click flips the neon ring's spin direction (発散 cw ↔ 収斂 ccw).
+    agent.elemEl.addEventListener("mousedown", (e) => e.stopPropagation());
+    agent.elemEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      agent.spin = toggleSpin(agent.spin);
+      this.render(); // render() persists + re-fits
     });
     agent.colorEl.addEventListener("mousedown", (e) => e.stopPropagation());
     agent.colorEl.addEventListener("click", (e) => {
