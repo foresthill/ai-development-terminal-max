@@ -119,6 +119,7 @@ export interface WorkspaceSnap {
   autoStart?: boolean; // Alt+T / new window auto-launches the agent CLI (else idle)
   newWindowAnchor?: "focused" | "root" | "fixed"; // where ＋/Alt+T opens a new window
   newWindowPath?: string; // the fixed path when newWindowAnchor === "fixed"
+  elements?: boolean; // 五行 window colouring + neon tint (default on); off = plain accent
   projects: ProjectSnap[];
 }
 
@@ -137,6 +138,7 @@ export interface Settings {
   autoStart: boolean;
   newWindowAnchor: "focused" | "root" | "fixed";
   newWindowPath: string;
+  elements: boolean;
 }
 
 export function buildSnapshot(projects: Project[], s: Settings): WorkspaceSnap {
@@ -155,6 +157,7 @@ export function buildSnapshot(projects: Project[], s: Settings): WorkspaceSnap {
     autoStart: s.autoStart,
     newWindowAnchor: s.newWindowAnchor,
     newWindowPath: s.newWindowPath,
+    elements: s.elements,
     projects: projects.map((p) => ({
       name: p.name,
       root: p.root,

@@ -29,6 +29,7 @@ export interface RenderCtx {
   permMode: PermMode;
   guardrails: boolean;
   subagentNest: boolean;
+  elements: boolean; // 五行 window colouring on/off (settings toggle)
   saved: SavedProject[];
   selectProject(i: number): void;
   setLayer(agent: Agent, li: number, ai: number): void;
@@ -105,13 +106,23 @@ export function renderAll(c: RenderCtx) {
     // 五行 identity = the ONE per-window colour: the element drives BOTH the faint card/header
     // wash (--agent-color, so each window reads as "this element" at a glance) AND the working
     // neon ring (--neon-color). data-spin picks the ring direction; the chip shows the glyph.
-    const neon = elementColor(agent.element);
-    agent.cardEl.classList.add("has-color");
-    agent.cardEl.style.setProperty("--agent-color", neon);
-    agent.cardEl.style.setProperty("--neon-color", neon);
-    agent.cardEl.dataset.spin = agent.spin;
-    agent.elemEl.textContent = elementGlyph(agent.element);
-    agent.elemEl.style.color = neon;
+    // When the 五行 setting is OFF, windows go plain: no tint, the neon falls back to the theme
+    // accent, and the element chip is hidden (for anyone who'd rather not have the symbolism).
+    if (c.elements) {
+      const neon = elementColor(agent.element);
+      agent.cardEl.classList.add("has-color");
+      agent.cardEl.style.setProperty("--agent-color", neon);
+      agent.cardEl.style.setProperty("--neon-color", neon);
+      agent.cardEl.dataset.spin = agent.spin;
+      agent.elemEl.textContent = elementGlyph(agent.element);
+      agent.elemEl.style.color = neon;
+      agent.elemEl.hidden = false;
+    } else {
+      agent.cardEl.classList.remove("has-color");
+      agent.cardEl.style.removeProperty("--agent-color");
+      agent.cardEl.style.removeProperty("--neon-color"); // ::after falls back to var(--accent)
+      agent.elemEl.hidden = true;
+    }
     if (agent.titleEl.contentEditable !== "true" && agent.titleEl.textContent !== agent.title)
       agent.titleEl.textContent = agent.title; // only when changed (don't disrupt dblclick)
     agent.branchEl.textContent = agent.branch ? `⎇ ${agent.branch}` : "";

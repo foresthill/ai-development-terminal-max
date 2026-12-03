@@ -136,6 +136,9 @@ export class App {
   // repo root, "fixed" = newWindowPath. Configurable in Settings.
   private newWindowAnchor: "focused" | "root" | "fixed" = "focused";
   private newWindowPath = "";
+  // 五行 window colouring (木火土金水 tint + element-coloured neon). On by default; a toggle in
+  // Settings turns it off (plain accent neon, no element chip) for anyone who'd rather not.
+  private elementsOn = true;
   private shell = "/bin/zsh";
   private shellArgs: string[] = ["-l"]; // login-shell args per platform (set in init)
   private home = "";
@@ -1004,6 +1007,7 @@ export class App {
       autoStart: this.autoStart,
       newWindowAnchor: this.newWindowAnchor,
       newWindowPath: this.newWindowPath,
+      elements: this.elementsOn,
     }, () => void checkForUpdates({ silent: false }));
     if (!res) return;
     if (res.lang !== getLang()) setLang(res.lang); // re-applies static labels
@@ -1018,6 +1022,7 @@ export class App {
     this.autoStart = res.autoStart;
     this.newWindowAnchor = res.newWindowAnchor;
     this.newWindowPath = res.newWindowPath;
+    this.elementsOn = res.elements;
     this.agentPresets = res.agentPresets.length ? res.agentPresets : [...DEFAULT_AGENT_PRESETS];
     for (const p of this.projects) for (const a of p.agents) this.fillAgentSelect(a);
     if (this.guardrails) {
@@ -1313,6 +1318,7 @@ export class App {
       permMode: this.permMode,
       guardrails: this.guardrails,
       subagentNest: this.subagentNest,
+      elements: this.elementsOn,
       saved: this.saved,
       openFolder: () => void this.projectsCtrl.openFolderProject(),
       clone: () => void this.projectsCtrl.cloneProject(),
@@ -1370,6 +1376,7 @@ export class App {
       autoStart: this.autoStart,
       newWindowAnchor: this.newWindowAnchor,
       newWindowPath: this.newWindowPath,
+      elements: this.elementsOn,
     });
   }
 
@@ -1420,6 +1427,7 @@ export class App {
     this.autoStart = snap.autoStart ?? true; // default on (preserve prior behavior)
     this.newWindowAnchor = snap.newWindowAnchor ?? "focused";
     this.newWindowPath = snap.newWindowPath ?? "";
+    this.elementsOn = snap.elements ?? true; // default on (the app's identity)
     if (snap.presets) this.presets = new Set(snap.presets);
     if (snap.agentPresets?.length) this.agentPresets = snap.agentPresets;
 
