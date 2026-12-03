@@ -30,6 +30,7 @@ export interface Layer {
   args?: string[];
   cwd?: string | null; // spawn dir captured at creation (the lazy-spawn source)
   liveCwd?: string | null; // where THIS tab's shell actually is now (after `cd`); persisted per-tab
+  procs?: number; // live process-subtree count for THIS tab (>1 ⇒ a command is running in it)
   autoRun?: string; // typed into the interactive shell once spawned (e.g. "claude")
   lastOutput?: number; // performance.now() of the last PTY output (for idle status)
   iframe?: HTMLIFrameElement;

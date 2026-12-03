@@ -303,6 +303,7 @@ export class App {
         // Per-tab live cwd (after `cd`). DISPLAY/PERSIST source for this tab; we never
         // touch the layer's spawn `cwd` here. Only record a non-empty sample.
         if (s.cwd) x.layer.liveCwd = s.cwd;
+        x.layer.procs = s.procs; // >1 ⇒ a command is running in this tab (used by setAgentCwd)
       });
       let sumCpu = 0;
       let sumMem = 0;
@@ -853,22 +854,30 @@ export class App {
   // --- per-agent cwd / title ------------------------------------------------
 
   private async setAgentCwd(agent: Agent, path: string) {
-    agent.cwd = path;
+    agent.cwd = path; // the spawn dir for NEW tabs / ▶
     fitPathTail(agent.pathEl, path);
-    agent.running = false; // navigation, not launch — a plain shell; ▶ runs the agent
     if (!agent.manualTitle) agent.title = basename(path);
     if (this.guardrails || this.subagentNest) await this.applyAidtSettings(path);
-    // Changing the path is NAVIGATION, not a launch: open a plain shell at the new dir.
-    // It must not auto-start claude — that surprised people, and resuming the dir's
-    // "most recent" conversation is ambiguous (you can't tell which session). Press ▶
-    // (or pick a session from Alt+G) to run the agent here.
-    const old = agent.layers[0];
-    const fresh = this.shellLayer(path);
-    disposeLayer(old);
-    agent.layers[0] = fresh;
-    agent.active = 0;
-    agent.stackEl.insertBefore(fresh.el, agent.stackEl.firstChild);
-    this.observeLayer(fresh);
+    // The path field is NAVIGATION — it must never destroy a tab (that used to replace the
+    // primary layer, nuking a running claude). Preserve every tab:
+    //   • active tab is a bare shell (nothing running) → `cd` it in place.
+    //   • active tab has a command running (claude/vim/build) or isn't a terminal → open a
+    //     NEW shell tab there, so the running command is left untouched.
+    // It does NOT auto-start the agent; press ▶ (or pick a session from Alt+G) to run it here.
+    const active = agent.layers[agent.active];
+    const bareShell =
+      active?.kind === "terminal" && !!active.pty && active.started && (active.procs ?? 1) <= 1;
+    if (bareShell && active.pty) {
+      const q = "'" + path.replace(/'/g, "'\\''") + "'"; // shell-quote (paths have spaces)
+      active.pty.write(`cd ${q}\r`);
+      active.cwd = path;
+    } else {
+      const sh = this.shellLayer(path);
+      agent.layers.push(sh);
+      agent.active = agent.layers.length - 1;
+      agent.stackEl.appendChild(sh.el);
+      this.observeLayer(sh);
+    }
     this.render();
     this.refreshBranch(agent);
   }
