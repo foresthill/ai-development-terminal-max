@@ -308,33 +308,50 @@ export class App {
       let sumMem = 0;
       let n = 0;
       for (const [a, primary] of primaryOf) {
-        const s = statOf.get(primary);
-        if (!s) continue;
-        a.cpu = s.cpu;
-        a.cpuEl.textContent = `⚡${Math.round(s.cpu)}% · ${fmtMem(s.mem)}`;
-        sumCpu += s.cpu;
-        sumMem += s.mem;
+        // Aggregate over ALL of this window's terminal tabs, so the window reads as "alive"
+        // when the AI is busy in ANY tab — not only the active one. (The active tab may be an
+        // idle shell while claude thinks in a background tab — that was the "not spinning" bug.)
+        let aCpu = 0;
+        let aMem = 0;
+        let anyCmd = false; // some tab has a command running (procs > 1), not just a bare shell
+        let anyBusy = false; // some tab is actually busy (a command AND CPU over the threshold)
+        let allQuiet = true; // every tab has been quiet (no recent output)
+        for (const l of a.layers) {
+          if (l.kind !== "terminal" || !l.pty) continue;
+          const s = statOf.get(l);
+          if (!s) continue;
+          aCpu += s.cpu;
+          aMem += s.mem;
+          if (s.procs > 1) {
+            anyCmd = true;
+            if (s.cpu >= WORK_CPU) anyBusy = true;
+          }
+          if (l.lastOutput && now - l.lastOutput <= 1500) allQuiet = false;
+        }
+        a.cpu = aCpu;
+        a.cpuEl.textContent = `⚡${Math.round(aCpu)}% · ${fmtMem(aMem)}`;
+        sumCpu += aCpu;
+        sumMem += aMem;
         n++;
-        // "working" (neon frame): the AI is actually busy. Output-presence is a BAD
-        // signal — Claude's TUI redraws constantly even while idle at the prompt, so it
-        // would spin forever. CPU is the honest proxy: idle-at-prompt ≈ ~0%, generating
-        // / running a tool spikes. Hysteresis (keep lit WORK_HOLD_MS after the last busy
-        // sample) smooths the 2s poll so the ring doesn't flicker on/off.
-        if (a.running && s.procs > 1 && s.cpu >= WORK_CPU) a.workingUntil = now + WORK_HOLD_MS;
-        const working = a.running && s.procs > 1 && (a.workingUntil ?? 0) > now;
+        // "working" (neon frame): the AI is actually busy in some tab. Output-presence is a BAD
+        // signal — Claude's TUI redraws constantly even while idle at the prompt, so it would
+        // spin forever. CPU is the honest proxy. Hysteresis (keep lit WORK_HOLD_MS after the
+        // last busy sample) smooths the 2s poll so the ring doesn't flicker on/off.
+        if (a.running && anyBusy) a.workingUntil = now + WORK_HOLD_MS;
+        const working = a.running && anyCmd && (a.workingUntil ?? 0) > now;
         a.cardEl.classList.toggle("working", working);
-        // "waiting" (amber, static): launched and settled quietly with its command still
-        // running — and not currently working. Exiting to an idle shell (procs == 1) clears it.
-        const quiet = !primary.lastOutput || now - primary.lastOutput > 1500;
-        const waiting = !working && a.running && quiet && s.procs > 1;
+        // "waiting" (amber, static): a command is running somewhere but nothing's busy and every
+        // tab is quiet. Back to a bare shell everywhere (no command) clears it.
+        const waiting = !working && a.running && anyCmd && allQuiet;
         a.cardEl.classList.toggle("waiting", waiting);
-        // Agent-level live cwd = the primary tab's. Address bar follows it — DISPLAY ONLY;
-        // we never touch agent.cwd (the spawn source) here, and assign .value directly (no
-        // 'change' event), so this can never respawn the agent. Skip while the user edits.
-        if (s.cwd) {
-          a.liveCwd = s.cwd;
-          if (document.activeElement !== a.pathEl) fitPathTail(a.pathEl, s.cwd);
-          const drift = !!a.cwd && s.cwd !== a.cwd;
+        // Address bar + drift follow the ACTIVE (primary) tab — where you're looking. DISPLAY
+        // ONLY; we never touch agent.cwd here, and assign .value directly (no 'change' event),
+        // so this can't respawn the agent. Skip while the user is editing the field.
+        const ps = statOf.get(primary);
+        if (ps?.cwd) {
+          a.liveCwd = ps.cwd;
+          if (document.activeElement !== a.pathEl) fitPathTail(a.pathEl, ps.cwd);
+          const drift = !!a.cwd && ps.cwd !== a.cwd;
           a.pathEl.classList.toggle("drift", drift);
           a.pathEl.title = drift ? t("agent.setDir", a.cwd!) : "";
         }
