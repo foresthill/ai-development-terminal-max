@@ -116,7 +116,7 @@ import { ThemeId } from "./theme";
 import { WindowStyle } from "./window-style";
 import { t, Lang, getLang } from "./i18n";
 import { type Element, type Spin, ELEMENTS, elementColor, elementGlyph, elementLabel } from "./elements";
-import { AGENT_ICONS } from "./icons";
+import { AGENT_ICON_IDS, iconSvg } from "./icons";
 import { getVersion } from "@tauri-apps/api/app";
 
 const HELP_JA = `
@@ -671,15 +671,18 @@ export function openElementMenu(
     onIcon(null);
   });
   icons.appendChild(none);
-  for (const ic of AGENT_ICONS) {
+  for (const id of AGENT_ICON_IDS) {
     const b = document.createElement("button");
-    b.className = "elem-icon" + (ic === icon ? " active" : "");
-    b.textContent = ic;
+    b.className = "elem-icon" + (id === icon ? " active" : "");
+    b.innerHTML = iconSvg(id) ?? ""; // our own static Lucide markup, in currentColor
+    b.title = id.replace(/-/g, " ");
+    // tint the icon with the window's current element colour (matches the chip) for a live preview
+    b.style.color = elementColor(current);
     b.addEventListener("mousedown", (e) => e.stopPropagation());
     b.addEventListener("click", (e) => {
       e.stopPropagation();
       close();
-      onIcon(ic);
+      onIcon(id);
     });
     icons.appendChild(b);
   }

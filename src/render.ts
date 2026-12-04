@@ -3,6 +3,7 @@
 // so this module holds no state.
 import { Agent } from "./agent";
 import { elementColor, elementGlyph } from "./elements";
+import { iconSvg } from "./icons";
 import { Project, goldenSpiral, goldenSpiralPath } from "./project";
 import { SavedProject } from "./persistence";
 import { t } from "./i18n";
@@ -119,10 +120,13 @@ export function renderAll(c: RenderCtx) {
       agent.cardEl.style.setProperty("--agent-color", neon);
       agent.cardEl.style.setProperty("--neon-color", neon);
       agent.cardEl.dataset.spin = agent.spin;
-      // The chip shows the agent's ICON if one is set (a memory handle), else the 五行 glyph.
-      // Either way it's tinted with the element colour, so colour (気) + icon (chunk) coexist.
-      agent.elemEl.textContent = agent.icon || elementGlyph(agent.element);
-      agent.elemEl.classList.toggle("has-icon", !!agent.icon);
+      // The chip shows the agent's ICON if one is set (a Lucide SVG = a memory handle), else the
+      // 五行 glyph. Either way it's tinted with the element colour (the SVG uses currentColor), so
+      // colour (気) + icon (chunk) coexist. iconSvg markup is our own static data (safe innerHTML).
+      const svg = agent.icon ? iconSvg(agent.icon) : null;
+      if (svg) agent.elemEl.innerHTML = svg;
+      else agent.elemEl.textContent = elementGlyph(agent.element);
+      agent.elemEl.classList.toggle("has-icon", !!svg);
       agent.elemEl.style.color = neon;
       agent.elemEl.hidden = false;
     } else {
