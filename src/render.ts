@@ -15,6 +15,7 @@ export interface RenderCtx {
   grid: HTMLElement;
   macroEl: HTMLElement;
   stripEl: HTMLElement;
+  projectContextEl: HTMLElement; // slim "this project holds these windows" header above the grid
   countEl: HTMLElement;
   btnLayout: HTMLElement;
   btnGuard: HTMLElement;
@@ -56,6 +57,7 @@ export function renderAll(c: RenderCtx) {
   if (c.projects.length === 0) {
     c.macroEl.classList.add("hidden");
     c.grid.classList.remove("hidden");
+    c.projectContextEl.classList.add("hidden");
     renderEmpty(c);
     c.afterRender();
     return;
@@ -65,12 +67,14 @@ export function renderAll(c: RenderCtx) {
   if (c.view === "macro") {
     c.grid.classList.add("hidden");
     c.macroEl.classList.remove("hidden");
+    c.projectContextEl.classList.add("hidden"); // macro shows all projects — no single context
     renderMacro(c);
     c.afterRender();
     return;
   }
   c.macroEl.classList.add("hidden");
   c.grid.classList.remove("hidden");
+  renderProjectContext(c);
   c.grid.classList.toggle("mode-zoom", c.mode === "zoom");
   c.grid.classList.toggle("mode-overview", c.mode === "overview");
 
@@ -339,6 +343,38 @@ function setToggleBtn(btn: HTMLElement, label: string, on: boolean) {
   const txt = btn.querySelector<HTMLElement>(".btn-txt");
   if (txt) txt.textContent = label;
   btn.classList.toggle("on", on);
+}
+
+/// Slim context header above the grid, making the Project→Windows relationship explicit:
+/// "Project: ⎇ <name> — N windows (agents) · <path>". Only in project view; the grid below
+/// shows exactly those windows. Double-click the name to rename (same as the tab).
+function renderProjectContext(c: RenderCtx) {
+  const p = c.projects[c.ap];
+  if (!p) {
+    c.projectContextEl.classList.add("hidden");
+    return;
+  }
+  c.projectContextEl.classList.remove("hidden");
+  c.projectContextEl.replaceChildren();
+  const label = document.createElement("span");
+  label.className = "pc-label";
+  label.textContent = t("ctx.project");
+  const name = document.createElement("span");
+  name.className = "pc-name";
+  name.textContent = `${p.isGit ? "⎇ " : ""}${p.name}`;
+  name.title = t("tip.projRename");
+  name.addEventListener("dblclick", (e) => {
+    e.stopPropagation();
+    c.renameProject(c.ap);
+  });
+  const count = document.createElement("span");
+  count.className = "pc-count";
+  count.textContent = t("ctx.windows", p.agents.length);
+  const path = document.createElement("span");
+  path.className = "pc-path";
+  path.textContent = p.root;
+  path.title = p.root;
+  c.projectContextEl.append(label, name, count, path);
 }
 
 function renderStrip(c: RenderCtx) {

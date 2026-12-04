@@ -162,6 +162,7 @@ export class App {
   private grid: HTMLElement;
   private macroEl: HTMLElement;
   private stripEl: HTMLElement;
+  private projectContextEl: HTMLElement;
   private countEl: HTMLElement;
   private totalEl: HTMLElement;
   private btnLayout: HTMLElement;
@@ -179,6 +180,7 @@ export class App {
     this.grid = root.querySelector("#grid")!;
     this.macroEl = root.querySelector("#macro")!;
     this.stripEl = root.querySelector("#project-strip")!;
+    this.projectContextEl = root.querySelector("#project-context")!;
     this.countEl = root.querySelector("#agent-count")!;
     this.totalEl = root.querySelector("#agent-total")!;
     this.btnLayout = root.querySelector("#btn-layout")!;
@@ -1371,6 +1373,7 @@ export class App {
       grid: this.grid,
       macroEl: this.macroEl,
       stripEl: this.stripEl,
+      projectContextEl: this.projectContextEl,
       countEl: this.countEl,
       btnLayout: this.btnLayout,
       btnGuard: this.btnGuard,
