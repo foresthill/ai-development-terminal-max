@@ -294,7 +294,7 @@ export class App {
       return;
     }
     try {
-      const stats = await agentStats(items.map((x) => x.pid));
+      const stats = await agentStats(items.map((x) => x.pid), this.agentNames());
       const statOf = new Map<Layer, (typeof stats)[number]>();
       items.forEach((x, i) => {
         const s = stats[i];
@@ -304,6 +304,7 @@ export class App {
         // touch the layer's spawn `cwd` here. Only record a non-empty sample.
         if (s.cwd) x.layer.liveCwd = s.cwd;
         x.layer.procs = s.procs; // >1 ⇒ a command is running in this tab (used by setAgentCwd)
+        x.layer.agentName = s.agent || null; // detected agent CLI in this tab (typed or ▶)
       });
       let sumCpu = 0;
       let sumMem = 0;
@@ -314,8 +315,8 @@ export class App {
         // idle shell while claude thinks in a background tab — that was the "not spinning" bug.)
         let aCpu = 0;
         let aMem = 0;
-        let anyCmd = false; // some tab has a command running (procs > 1), not just a bare shell
-        let anyBusy = false; // some tab is actually busy (a command AND CPU over the threshold)
+        let anyAgent = false; // some tab is running an AI agent (claude/aider/…), detected live
+        let anyWorking = false; // some tab's agent is actively generating (busy over the threshold)
         let allQuiet = true; // every tab has been quiet (no recent output)
         for (const l of a.layers) {
           if (l.kind !== "terminal" || !l.pty) continue;
@@ -327,15 +328,17 @@ export class App {
           }
           aCpu += s.cpu;
           aMem += s.mem;
-          if (s.procs > 1) {
-            anyCmd = true;
-            if (s.cpu >= WORK_CPU) anyBusy = true;
-          }
           if (l.lastOutput && now - l.lastOutput <= 1500) allQuiet = false;
-          // Per-TAB working glow: so you can see WHICH tab is busy (e.g. claude in a
-          // background tab). Same CPU proxy + hysteresis as the card, per layer.
-          if (s.procs > 1 && s.cpu >= WORK_CPU) l.busyUntil = now + WORK_HOLD_MS;
-          l.working = a.running && s.procs > 1 && (l.busyUntil ?? 0) > now;
+          // Detection-driven: a tab is "working" when an AI agent is running in it AND it's
+          // actually busy (CPU over the threshold — claude's TUI redraws even while idle, so
+          // output presence would spin forever). Works however the agent started (typed or ▶).
+          // Per-tab hysteresis keeps the glow steady across the 2s poll. A plain shell running
+          // a build has no agent → it won't glow (the neon means "AI working", not "any command").
+          const isAgentTab = !!l.agentName;
+          if (isAgentTab) anyAgent = true;
+          if (isAgentTab && s.cpu >= WORK_CPU) l.busyUntil = now + WORK_HOLD_MS;
+          l.working = isAgentTab && (l.busyUntil ?? 0) > now;
+          if (l.working) anyWorking = true;
           l.tabEl?.classList.toggle("ltab-working", !!l.working);
         }
         a.cpu = aCpu;
@@ -343,16 +346,15 @@ export class App {
         sumCpu += aCpu;
         sumMem += aMem;
         n++;
-        // "working" (neon frame): the AI is actually busy in some tab. Output-presence is a BAD
-        // signal — Claude's TUI redraws constantly even while idle at the prompt, so it would
-        // spin forever. CPU is the honest proxy. Hysteresis (keep lit WORK_HOLD_MS after the
-        // last busy sample) smooths the 2s poll so the ring doesn't flicker on/off.
-        if (a.running && anyBusy) a.workingUntil = now + WORK_HOLD_MS;
-        const working = a.running && anyCmd && (a.workingUntil ?? 0) > now;
+        // A live-detected agent means this window runs one — record it so a restore resumes it
+        // even if the user started claude by typing it (not via ▶).
+        if (anyAgent) a.running = true;
+        // "working" (neon frame): an agent is generating in some tab (hysteresis smooths it).
+        if (anyWorking) a.workingUntil = now + WORK_HOLD_MS;
+        const working = anyAgent && (a.workingUntil ?? 0) > now;
         a.cardEl.classList.toggle("working", working);
-        // "waiting" (amber, static): a command is running somewhere but nothing's busy and every
-        // tab is quiet. Back to a bare shell everywhere (no command) clears it.
-        const waiting = !working && a.running && anyCmd && allQuiet;
+        // "waiting" (amber, static): an agent is running but idle (at its prompt) and quiet.
+        const waiting = !working && anyAgent && allQuiet;
         a.cardEl.classList.toggle("waiting", waiting);
         // Address bar + drift follow the ACTIVE (primary) tab — where you're looking. DISPLAY
         // ONLY; we never touch agent.cwd here, and assign .value directly (no 'change' event),
@@ -433,6 +435,15 @@ export class App {
   /// start a second claude there (the "claude running in both the claude and shell
   /// windows" duplicate). Re-pressing ▶ just lands in the same primary layer.
   private async launchAgent(agent: Agent) {
+    // If an agent is already running in some tab (detected live — typed or ▶), jump to THAT
+    // tab instead of starting a duplicate. So ▶ doubles as "go to claude", and after you close
+    // the claude tab ▶ relaunches it (nothing detected → the launch path below).
+    const runningIdx = agent.layers.findIndex((l) => l.kind === "terminal" && !!l.agentName);
+    if (runningIdx >= 0) {
+      agent.active = runningIdx;
+      this.render();
+      return;
+    }
     const layer = agent.layers.find((l) => l.kind === "terminal" && l.pty);
     if (!layer?.pty) return;
     const resume = await this.claudeResume(agent.cwd, agent.agentCmd);
@@ -440,6 +451,20 @@ export class App {
     agent.running = true; // remember so a restore resumes this one
     this.remember(`▶ ${agent.agentCmd}`, agent);
     this.persist();
+  }
+
+  /// Agent CLI basenames to look for when detecting a running agent per tab (so the glow /
+  /// smart ▶ work however the agent was started). Derived from the configured commands.
+  private agentNames(): string[] {
+    const set = new Set<string>();
+    const add = (cmd: string) => {
+      const base = (cmd.trim().split(/\s+/)[0] || "").split("/").pop();
+      if (base) set.add(base.toLowerCase());
+    };
+    add(this.agentCmd);
+    for (const p of this.agentPresets) add(p.cmd);
+    for (const pr of this.projects) for (const a of pr.agents) add(a.agentCmd);
+    return [...set];
   }
 
   /// Launch every not-yet-running window in the active project, each with its

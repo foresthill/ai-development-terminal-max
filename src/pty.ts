@@ -58,6 +58,9 @@ export interface AgentStat {
   mem: number; // bytes
   cwd: string;
   procs: number; // processes in the subtree; >1 ⇒ a command is still running
+  agent: string; // detected AI agent CLI in the subtree ("claude"/"aider"/…), "" if none
 }
-export const agentStats = (pids: number[]): Promise<AgentStat[]> =>
-  invoke("agent_stats", { pids });
+/// `agents` = the agent CLI basenames to detect (e.g. ["claude","aider"]), so a tab reports an
+/// agent whether it was started by ▶ or typed by hand.
+export const agentStats = (pids: number[], agents: string[]): Promise<AgentStat[]> =>
+  invoke("agent_stats", { pids, agents });

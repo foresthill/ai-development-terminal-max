@@ -47,6 +47,35 @@ pub struct AgentStat {
     cwd: String,
     procs: u32, // processes in the subtree incl. the root shell; >1 ⇒ a command
                 // (claude/aider/…) is still running, ==1 ⇒ back at an idle shell
+    /// The AI agent CLI detected running in this subtree (e.g. "claude", "aider"), matched
+    /// by process name / command basename against the names the caller passes — so the UI
+    /// knows an agent is running REGARDLESS of how it started (typed `claude`, or via ▶).
+    /// Empty when none is found.
+    agent: String,
+}
+
+/// Lowercased path-basename of a command's first whitespace token, e.g. "claude --resume x"
+/// → "claude", "/usr/local/bin/aider" → "aider". Used to normalise both the names we look
+/// for and the process names/args we test.
+fn cmd_basename_lower(s: &str) -> String {
+    let tok = s.split_whitespace().next().unwrap_or("");
+    tok.rsplit(['/', '\\']).next().unwrap_or(tok).to_ascii_lowercase()
+}
+
+/// Does this process look like one of the wanted agent CLIs? Checks the process name AND each
+/// command-line token's basename, so a node-wrapped CLI (`node …/claude`) is caught too.
+fn detect_agent(proc_: &sysinfo::Process, wanted: &[String]) -> Option<String> {
+    let nb = cmd_basename_lower(&proc_.name().to_string_lossy());
+    if let Some(a) = wanted.iter().find(|a| nb == **a) {
+        return Some(a.clone());
+    }
+    for arg in proc_.cmd() {
+        let b = cmd_basename_lower(&arg.to_string_lossy());
+        if let Some(a) = wanted.iter().find(|a| b == **a) {
+            return Some(a.clone());
+        }
+    }
+    None
 }
 
 /// Whether this host hits the macOS 26 (Tahoe) WKWebView compositor bug (wry#1848)
@@ -77,7 +106,11 @@ pub fn platform_os() -> String {
 }
 
 #[tauri::command]
-pub fn agent_stats(state: tauri::State<'_, SysState>, pids: Vec<u32>) -> Vec<AgentStat> {
+pub fn agent_stats(
+    state: tauri::State<'_, SysState>,
+    pids: Vec<u32>,
+    agents: Vec<String>,
+) -> Vec<AgentStat> {
     let mut sys = state.0.lock().unwrap();
     sys.refresh_processes_specifics(
         ProcessesToUpdate::All,
@@ -85,8 +118,15 @@ pub fn agent_stats(state: tauri::State<'_, SysState>, pids: Vec<u32>) -> Vec<Age
         ProcessRefreshKind::nothing()
             .with_cpu()
             .with_memory()
-            .with_cwd(UpdateKind::Always),
+            .with_cwd(UpdateKind::Always)
+            .with_cmd(UpdateKind::Always),
     );
+    // Agent CLI basenames to look for (e.g. ["claude","aider"]), normalised once.
+    let wanted: Vec<String> = agents
+        .iter()
+        .map(|a| cmd_basename_lower(a))
+        .filter(|a| !a.is_empty())
+        .collect();
 
     // parent -> children index for subtree CPU walks
     let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
@@ -101,12 +141,16 @@ pub fn agent_stats(state: tauri::State<'_, SysState>, pids: Vec<u32>) -> Vec<Age
             let mut cpu = 0.0f32;
             let mut mem = 0u64;
             let mut procs = 0u32;
+            let mut agent: Option<String> = None;
             let mut stack = vec![root];
             while let Some(p) = stack.pop() {
                 if let Some(proc_) = sys.process(Pid::from_u32(p)) {
                     cpu += proc_.cpu_usage();
                     mem += proc_.memory();
                     procs += 1;
+                    if agent.is_none() && !wanted.is_empty() {
+                        agent = detect_agent(proc_, &wanted);
+                    }
                 }
                 if let Some(kids) = children.get(&p) {
                     stack.extend(kids);
@@ -123,7 +167,7 @@ pub fn agent_stats(state: tauri::State<'_, SysState>, pids: Vec<u32>) -> Vec<Age
                 .filter(|s| !s.is_empty())
                 .or_else(|| proc_cwd_fallback(root))
                 .unwrap_or_default();
-            AgentStat { cpu, mem, cwd, procs }
+            AgentStat { cpu, mem, cwd, procs, agent: agent.unwrap_or_default() }
         })
         .collect()
 }
