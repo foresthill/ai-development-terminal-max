@@ -261,6 +261,8 @@ export interface SettingsValues {
   newWindowAnchor: "focused" | "root" | "fixed";
   newWindowPath: string;
   elements: boolean;
+  labsColorCycle: boolean;
+  labsSpinSpeed: boolean;
 }
 
 function parsePresets(text: string): { label: string; cmd: string }[] {
@@ -352,6 +354,14 @@ export function openSettings(
       <label class="set-row col set-span"><span>${t("set.presets")}</span>
         <textarea class="modal-input" id="set-agents" rows="4" spellcheck="false"
           placeholder="claude = claude"></textarea></label>
+      <div class="set-section set-span">${t("set.labsSection")}</div>
+      <div class="set-hint set-span">${t("set.labsHint")}</div>
+      <div class="set-field set-span"><label class="set-check"><input type="checkbox" id="set-labs-cycle">
+        <span>${t("set.labsColorCycle")}</span></label>
+        <div class="set-hint">${t("set.labsColorCycleHint")}</div></div>
+      <div class="set-field set-span"><label class="set-check"><input type="checkbox" id="set-labs-spin">
+        <span>${t("set.labsSpinSpeed")}</span></label>
+        <div class="set-hint">${t("set.labsSpinSpeedHint")}</div></div>
       <div class="set-section set-span">${t("set.updateSection")}</div>
       <div class="set-field set-span"><div class="set-row"><span>${t("set.version")}</span>
         <b id="set-ver">…</b>
@@ -381,6 +391,8 @@ export function openSettings(
     const newWinSel = box.querySelector<HTMLSelectElement>("#set-newwin")!;
     const newWinPath = box.querySelector<HTMLInputElement>("#set-newwin-path")!;
     const custom = box.querySelector<HTMLTextAreaElement>("#set-custom")!;
+    const labsCycle = box.querySelector<HTMLInputElement>("#set-labs-cycle")!;
+    const labsSpin = box.querySelector<HTMLInputElement>("#set-labs-spin")!;
     const presetsEl = box.querySelector<HTMLElement>("#set-presets")!;
     langSel.value = cur.lang;
     themeSel.value = cur.theme;
@@ -392,6 +404,8 @@ export function openSettings(
     resumeSel.value = cur.autoResume ? "auto" : "manual";
     autoStartSel.value = cur.autoStart ? "on" : "off";
     elemSel.value = cur.elements ? "on" : "off";
+    labsCycle.checked = cur.labsColorCycle;
+    labsSpin.checked = cur.labsSpinSpeed;
     newWinSel.value = cur.newWindowAnchor;
     newWinPath.value = cur.newWindowPath;
     custom.value = cur.customDeny;
@@ -448,6 +462,8 @@ export function openSettings(
         newWindowAnchor: newWinSel.value as SettingsValues["newWindowAnchor"],
         newWindowPath: newWinPath.value.trim(),
         elements: elemSel.value === "on",
+        labsColorCycle: labsCycle.checked,
+        labsSpinSpeed: labsSpin.checked,
       });
     });
     back.addEventListener("click", (e) => {

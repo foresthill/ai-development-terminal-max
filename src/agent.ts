@@ -77,6 +77,7 @@ export interface Agent {
   elemEl: HTMLButtonElement; // 五行 chip (木火土金水): window identity colour; click opens the chooser
   branchEl: HTMLElement;
   cpuEl: HTMLElement;
+  memFreeEl: HTMLButtonElement; // ⏏ free this window's agent/PTY RAM without closing it
   agentSel: HTMLButtonElement; // ▾ caret: opens the CLI chooser (hidden when 1 preset)
   runEl: HTMLButtonElement;
   closeEl: HTMLButtonElement;
@@ -919,6 +920,15 @@ export function createAgent(index: number): Agent {
   const cpuEl = document.createElement("span");
   cpuEl.className = "agent-cpu";
 
+  // ⏏ release-memory button: kill this window's agent/PTY subtree (freeing claude's RAM) WITHOUT
+  // closing the window — its tabs/cwd stay and ▶ resumes (claude --continue). The useful companion
+  // to the memory readout next to it. Monochrome eject glyph (stroke = currentColor, follows theme).
+  const memFreeEl = document.createElement("button");
+  memFreeEl.className = "agent-memfree";
+  memFreeEl.title = t("tip.memFree");
+  memFreeEl.innerHTML =
+    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 7-7 7 7z"/><path d="M5 18h14"/></svg>';
+
   const runEl = document.createElement("button");
   runEl.className = "agent-run";
   runEl.textContent = "▶";
@@ -974,7 +984,7 @@ export function createAgent(index: number): Agent {
   pathEl.spellcheck = false;
   // Path row: just the cwd + CPU/status now (the folder buttons moved to the title
   // row, next to the agent name).
-  pathRow.append(pathEl, cpuEl);
+  pathRow.append(pathEl, cpuEl, memFreeEl);
 
   // Z-axis layer tabs, sitting directly above the terminal.
   const tabsEl = document.createElement("div");
@@ -1014,6 +1024,7 @@ export function createAgent(index: number): Agent {
     elemEl,
     branchEl,
     cpuEl,
+    memFreeEl,
     agentSel,
     runEl,
     closeEl,

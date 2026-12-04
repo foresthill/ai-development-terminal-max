@@ -122,6 +122,8 @@ export interface WorkspaceSnap {
   newWindowAnchor?: "focused" | "root" | "fixed"; // where ＋/Alt+T opens a new window
   newWindowPath?: string; // the fixed path when newWindowAnchor === "fixed"
   elements?: boolean; // 五行 window colouring + neon tint (default on); off = plain accent
+  labsColorCycle?: boolean; // Labs: 相生/相剋 colour cycle (default off)
+  labsSpinSpeed?: boolean; // Labs: neon ring spin speed ∝ CPU (default off)
   projects: ProjectSnap[];
 }
 
@@ -141,6 +143,8 @@ export interface Settings {
   newWindowAnchor: "focused" | "root" | "fixed";
   newWindowPath: string;
   elements: boolean;
+  labsColorCycle: boolean;
+  labsSpinSpeed: boolean;
 }
 
 export function buildSnapshot(projects: Project[], s: Settings): WorkspaceSnap {
@@ -160,6 +164,8 @@ export function buildSnapshot(projects: Project[], s: Settings): WorkspaceSnap {
     newWindowAnchor: s.newWindowAnchor,
     newWindowPath: s.newWindowPath,
     elements: s.elements,
+    labsColorCycle: s.labsColorCycle,
+    labsSpinSpeed: s.labsSpinSpeed,
     projects: projects.map((p) => ({
       name: p.name,
       root: p.root,

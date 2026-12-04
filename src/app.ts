@@ -21,6 +21,7 @@ import {
   cycleRecomposite,
 } from "./agent";
 import { Project } from "./project";
+import { elementColor, cycleElement, type Element } from "./elements";
 import { createEditorLayer } from "./editor";
 import { createCdpBrowserLayer } from "./browser-controller";
 import { pickFile, pickSavePath, readFile, writeFile } from "./files";
@@ -77,6 +78,32 @@ const ymd = () => {
 
 const fmtMem = (bytes: number): string =>
   bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)}G` : `${Math.round(bytes / 1e6)}M`;
+
+// Labs — neon ring spin duration from CPU%: busier → faster (shorter). Clamped so an idle ring
+// still drifts and a pegged one doesn't blur. 0% → ~1.8s (the default), ~120% → ~0.6s.
+const spinDurFromCpu = (cpu: number): string => {
+  const dur = 1.8 / (1 + Math.max(0, cpu) / 60);
+  return `${Math.max(0.5, Math.min(2.4, dur)).toFixed(2)}s`;
+};
+
+// Labs — colour cycle timing: one 五行 step every ~9s (full loop ~45s). We interpolate the colour
+// in JS and repaint every CYCLE_TICK_MS (smooth enough for a slow fade), rather than a CSS
+// transition — that would need @property on --neon-color, which breaks its var(..,accent) fallback.
+const CYCLE_STEP_MS = 9000;
+const CYCLE_TICK_MS = 200;
+
+// Mix two #rrggbb colours (t in [0,1]) → #rrggbb, for the colour-cycle fade.
+const lerpHex = (a: string, b: string, t: number): string => {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const mix = (sh: number) => {
+    const x = (pa >> sh) & 255;
+    const y = (pb >> sh) & 255;
+    return Math.round(x + (y - x) * t);
+  };
+  const to2 = (v: number) => v.toString(16).padStart(2, "0");
+  return `#${to2(mix(16))}${to2(mix(8))}${to2(mix(0))}`;
+};
 
 // "working" (neon frame) detection: an agent's process-tree CPU% (summed across cores,
 // so it can exceed 100) at/above WORK_CPU counts as actively busy; once busy, the ring
@@ -153,6 +180,11 @@ export class App {
   // 五行 window colouring (木火土金水 tint + element-coloured neon). On by default; a toggle in
   // Settings turns it off (plain accent neon, no element chip) for anyone who'd rather not.
   private elementsOn = true;
+  // Labs (実験室): opt-in, non-essential "settings playground" features. Off by default.
+  private labsColorCycle = false; // 相生/相剋 colour cycle: the window tint slowly flows through the 五行
+  private labsSpinSpeed = false; // neon ring spin speed ∝ CPU (work intensity)
+  private cycleStart = performance.now(); // t0 for the colour cycle phase
+  private cycleTimer: number | undefined; // interval that re-tints while the cycle is on
   private shell = "/bin/zsh";
   private shellArgs: string[] = ["-l"]; // login-shell args per platform (set in init)
   private home = "";
@@ -252,6 +284,7 @@ export class App {
     this.saved = loadProjects();
     await this.restore(); // start empty if nothing saved — the empty state guides setup
     this.render();
+    this.syncCycleTimer(); // start the Labs colour-cycle ticker if it was persisted on
     window.setInterval(() => this.pollStats(), 2000);
     listen<Record<string, unknown>>("subagent", (e) => {
       if (this.subagentNest) handleSubagentEvent(e.payload, this.projects, () => this.render());
@@ -370,6 +403,9 @@ export class App {
         a.cpu = aCpu;
         a.cpuEl.textContent = `⚡${Math.round(aCpu)}% · ${fmtMem(aMem)}`;
         setMemLevel(a.cpuEl, aMem, MEM_WARN_WIN, MEM_HIGH_WIN);
+        // Labs: neon ring spin speed ∝ CPU — a busier window whirls faster. The ring keyframe
+        // reads var(--neon-spin-dur); cleared on toggle-off (settings) so it reverts to the default.
+        if (this.labsSpinSpeed) a.cardEl.style.setProperty("--neon-spin-dur", spinDurFromCpu(aCpu));
         sumCpu += aCpu;
         sumMem += aMem;
         n++;
@@ -402,6 +438,46 @@ export class App {
       this.totalEl.title = n && sumMem >= MEM_WARN_TOTAL ? t("mem.heavy", fmtMem(sumMem)) : "";
     } catch {
       // sysinfo unavailable — skip this tick.
+    }
+  }
+
+  // --- 五行 colour: the ONE source of truth for a window's current tint -----------------
+  /// The colour a window should paint RIGHT NOW. Normally its fixed element colour; when the Labs
+  /// colour cycle is on, the tint flows through the 五行 — 相生 (generating) if the ring spins 発散
+  /// (cw), 相剋 (overcoming) if 収斂 (ccw) — interpolated smoothly from the window's own element.
+  private currentNeon(a: Agent): string {
+    if (!this.labsColorCycle) return elementColor(a.element);
+    const prog = (performance.now() - this.cycleStart) / CYCLE_STEP_MS;
+    const step = Math.floor(prog);
+    const frac = prog - step;
+    const from: Element = cycleElement(a.element, step, a.spin);
+    const to: Element = cycleElement(a.element, step + 1, a.spin);
+    return lerpHex(elementColor(from), elementColor(to), frac);
+  }
+
+  /// Re-tint every window to its currentNeon() without a full re-render (just the CSS vars + chip
+  /// colour) — the colour-cycle ticker calls this; the glyph/icon never change here.
+  private recolorAgents(): void {
+    if (!this.elementsOn) return;
+    for (const p of this.projects)
+      for (const a of p.agents) {
+        const c = this.currentNeon(a);
+        a.cardEl.style.setProperty("--agent-color", c);
+        a.cardEl.style.setProperty("--neon-color", c);
+        a.elemEl.style.color = c;
+      }
+  }
+
+  /// Start or stop the colour-cycle ticker to match the Labs toggle. Starting resets the phase so
+  /// the flow begins from each window's own element.
+  private syncCycleTimer(): void {
+    clearInterval(this.cycleTimer);
+    this.cycleTimer = undefined;
+    if (this.labsColorCycle && this.elementsOn) {
+      this.cycleStart = performance.now();
+      this.cycleTimer = window.setInterval(() => this.recolorAgents(), CYCLE_TICK_MS);
+    } else {
+      this.render(); // revert to fixed element colours
     }
   }
 
@@ -658,6 +734,11 @@ export class App {
     agent.closeEl.addEventListener("click", (e) => {
       e.stopPropagation();
       this.closeAgentObj(agent);
+    });
+    agent.memFreeEl.addEventListener("mousedown", (e) => e.stopPropagation());
+    agent.memFreeEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      void this.releaseAgent(agent);
     });
     agent.pathEl.addEventListener("dblclick", (e) => e.stopPropagation()); // don't zoom
     agent.pathEl.addEventListener("keydown", (e) => {
@@ -1059,6 +1140,47 @@ export class App {
     this.closeAgent(agent);
   }
 
+  /// Free this window's RAM WITHOUT closing it: reset every terminal tab to a fresh idle shell in
+  /// the same cwd. disposeLayer kills each PTY's whole process GROUP, so the claude (node) running
+  /// in it — the heavy part (GBs) — is actually released, while the window, its tabs and their
+  /// locations stay put. ▶ / Alt+R brings the agent back (claude resumes via --continue). This is
+  /// the "手動メモリ解放" affordance for when RAM is heavy but you don't want to lose the window.
+  private async releaseAgent(agent: Agent | undefined) {
+    if (!agent) return;
+    const ok = await confirmModal({
+      title: t("confirm.release.title"),
+      body: t("confirm.release.body", agent.title),
+      confirm: t("confirm.release.ok"),
+      danger: true,
+    });
+    if (!ok) return;
+    let freed = 0;
+    agent.layers.forEach((l, i) => {
+      if (l.kind !== "terminal" || !l.pty) return;
+      const fresh = this.shellLayer(l.liveCwd || agent.liveCwd || agent.cwd); // keep each tab's cwd
+      disposeLayer(l); // kills the PTY process GROUP → frees claude + its children
+      agent.layers[i] = fresh;
+      agent.stackEl.appendChild(fresh.el);
+      this.observeLayer(fresh);
+      freed++;
+    });
+    if (!freed) {
+      toast(t("toast.releaseNone"));
+      return;
+    }
+    agent.running = false; // idle shells now; ▶ relaunches (claude --continue)
+    for (const l of agent.layers) {
+      l.working = false;
+      l.agentName = null;
+      l.busyUntil = 0;
+      l.tabEl?.classList.remove("ltab-working", "ltab-agent");
+    }
+    agent.cardEl.classList.remove("working", "waiting");
+    agent.cardEl.style.removeProperty("--neon-spin-dur");
+    this.render();
+    toast(t("toast.released", agent.title));
+  }
+
   private observeLayer(layer: Layer) {
     const host = layer.el.querySelector(".term-host");
     if (host) this.resizeObs.observe(host);
@@ -1102,6 +1224,8 @@ export class App {
       newWindowAnchor: this.newWindowAnchor,
       newWindowPath: this.newWindowPath,
       elements: this.elementsOn,
+      labsColorCycle: this.labsColorCycle,
+      labsSpinSpeed: this.labsSpinSpeed,
     }, () => void checkForUpdates({ silent: false }));
     if (!res) return;
     if (res.lang !== getLang()) setLang(res.lang); // re-applies static labels
@@ -1117,6 +1241,11 @@ export class App {
     this.newWindowAnchor = res.newWindowAnchor;
     this.newWindowPath = res.newWindowPath;
     this.elementsOn = res.elements;
+    this.labsColorCycle = res.labsColorCycle;
+    this.labsSpinSpeed = res.labsSpinSpeed;
+    this.syncCycleTimer(); // start/stop the colour-cycle ticker to match the toggle
+    if (!this.labsSpinSpeed)
+      for (const p of this.projects) for (const a of p.agents) a.cardEl.style.removeProperty("--neon-spin-dur");
     this.agentPresets = res.agentPresets.length ? res.agentPresets : [...DEFAULT_AGENT_PRESETS];
     for (const p of this.projects) for (const a of p.agents) this.fillAgentSelect(a);
     if (this.guardrails) {
@@ -1414,6 +1543,7 @@ export class App {
       guardrails: this.guardrails,
       subagentNest: this.subagentNest,
       elements: this.elementsOn,
+      elementColorFor: (a: Agent) => this.currentNeon(a),
       saved: this.saved,
       openFolder: () => void this.projectsCtrl.openFolderProject(),
       clone: () => void this.projectsCtrl.cloneProject(),
@@ -1473,6 +1603,8 @@ export class App {
       newWindowAnchor: this.newWindowAnchor,
       newWindowPath: this.newWindowPath,
       elements: this.elementsOn,
+      labsColorCycle: this.labsColorCycle,
+      labsSpinSpeed: this.labsSpinSpeed,
     });
   }
 
@@ -1524,6 +1656,8 @@ export class App {
     this.newWindowAnchor = snap.newWindowAnchor ?? "focused";
     this.newWindowPath = snap.newWindowPath ?? "";
     this.elementsOn = snap.elements ?? true; // default on (the app's identity)
+    this.labsColorCycle = snap.labsColorCycle ?? false; // Labs: off by default
+    this.labsSpinSpeed = snap.labsSpinSpeed ?? false;
     if (snap.presets) this.presets = new Set(snap.presets);
     if (snap.agentPresets?.length) this.agentPresets = snap.agentPresets;
 

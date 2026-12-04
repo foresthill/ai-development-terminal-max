@@ -1062,7 +1062,9 @@ body {
      "alive" beacon is never dimmed or covered — notably on a focused card. Masked to the 2px
      border ring, so being on top only paints the frame, never over the terminal content. */
   z-index: 8;
-  animation: neon-rotate 1.8s linear infinite;
+  /* Duration is a var so the Labs "spin ∝ CPU" feature can speed it up per window (set in
+     app.ts pollStats); default 1.8s when the feature is off / the var is unset. */
+  animation: neon-rotate var(--neon-spin-dur, 1.8s) linear infinite;
 }
 /* Spin direction (user cue): cw = 発散/創造, ccw = 収斂/安定. Toggled by the 五行 chip,
    persisted per window. Reverse just runs the same keyframe backwards. */
@@ -1543,6 +1545,30 @@ body {
 }
 .agent-pick svg {
   display: block; /* monochrome folder icon inherits color via currentColor */
+}
+/* ⏏ release-memory button in the path row (next to the CPU/RAM readout) — compact + subtle;
+   turns amber on hover as a mild "this ends the agent" cue. */
+.agent-memfree {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 0 3px;
+  margin-left: 2px;
+  cursor: pointer;
+  opacity: 0.7;
+}
+.agent-memfree:hover {
+  opacity: 1;
+  color: var(--warn, #e0af68);
+  border-color: color-mix(in srgb, var(--warn, #e0af68) 45%, transparent);
+}
+.agent-memfree svg {
+  display: block;
 }
 .agent-path {
   flex: 1;

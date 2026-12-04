@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   ELEMENTS,
+  KE,
+  cycleElement,
   elementAt,
   elementColor,
   elementGlyph,
@@ -42,6 +44,23 @@ describe("five elements", () => {
     expect(toggleSpin("cw")).toBe("ccw");
     expect(toggleSpin("ccw")).toBe("cw");
     expect(toggleSpin(toggleSpin("cw"))).toBe("cw");
+  });
+
+  it("cycles 相生 (cw) and 相剋 (ccw) through all five, direction-aware", () => {
+    expect(KE).toEqual(["wood", "earth", "water", "fire", "metal"]);
+    // 相生 (generating): wood→fire→earth→metal→water→wood
+    expect(cycleElement("wood", 1, "cw")).toBe("fire");
+    expect(cycleElement("wood", 5, "cw")).toBe("wood"); // full loop
+    expect(cycleElement("metal", 1, "cw")).toBe("water");
+    // 相剋 (overcoming): wood→earth→water→fire→metal→wood
+    expect(cycleElement("wood", 1, "ccw")).toBe("earth");
+    expect(cycleElement("earth", 1, "ccw")).toBe("water");
+    expect(cycleElement("metal", 1, "ccw")).toBe("wood");
+    // 0 steps = identity; negatives wrap
+    for (const e of ELEMENTS) {
+      expect(cycleElement(e, 0, "cw")).toBe(e);
+      expect(cycleElement(e, -5, "ccw")).toBe(e);
+    }
   });
 
   it("guards persisted values", () => {

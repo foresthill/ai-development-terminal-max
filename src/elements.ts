@@ -14,6 +14,22 @@ export type Spin = "cw" | "ccw";
 // 相生 (generating) order 木→火→土→金→水. New windows cycle through it so neighbours differ.
 export const ELEMENTS: readonly Element[] = ["wood", "fire", "earth", "metal", "water"];
 
+// 相剋 (overcoming) order 木→土→水→火→金: wood overcomes earth, earth water, water fire, fire
+// metal, metal wood. The counterpart to 相生 — used by the Labs colour cycle when a window's
+// ring spins 収斂 (ccw).
+export const KE: readonly Element[] = ["wood", "earth", "water", "fire", "metal"];
+
+/// The element `steps` positions along a 五行 cycle from `base`: the 相生 (generating) cycle when
+/// the ring spins 発散/創造 (cw), the 相剋 (overcoming) cycle when it spins 収斂/安定 (ccw). Both
+/// cycles contain all five elements, so any base is found. Wraps; `steps` may be any integer.
+/// This ties the two ideas into one story: direction × colour flow. Used by the Labs colour cycle.
+export const cycleElement = (base: Element, steps: number, spin: Spin): Element => {
+  const order = spin === "cw" ? ELEMENTS : KE;
+  const n = order.length;
+  const pos = Math.max(0, order.indexOf(base));
+  return order[(((pos + Math.trunc(steps)) % n) + n) % n];
+};
+
 interface ElementInfo {
   glyph: string; // 木火土金水
   color: string; // neon tint (hex)

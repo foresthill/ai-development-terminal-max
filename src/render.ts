@@ -2,7 +2,7 @@
 // decks), and the macro golden-spiral view. Driven by a RenderCtx the App builds,
 // so this module holds no state.
 import { Agent } from "./agent";
-import { elementColor, elementGlyph } from "./elements";
+import { elementGlyph } from "./elements";
 import { iconSvg } from "./icons";
 import { Project, goldenSpiral, goldenSpiralPath } from "./project";
 import { SavedProject } from "./persistence";
@@ -32,6 +32,7 @@ export interface RenderCtx {
   guardrails: boolean;
   subagentNest: boolean;
   elements: boolean; // 五行 window colouring on/off (settings toggle)
+  elementColorFor(agent: Agent): string; // a window's current tint (handles the Labs colour cycle)
   saved: SavedProject[];
   selectProject(i: number): void;
   renameProject(i: number): void; // double-click a project tab to rename the open project
@@ -115,7 +116,7 @@ export function renderAll(c: RenderCtx) {
     // When the 五行 setting is OFF, windows go plain: no tint, the neon falls back to the theme
     // accent, and the element chip is hidden (for anyone who'd rather not have the symbolism).
     if (c.elements) {
-      const neon = elementColor(agent.element);
+      const neon = c.elementColorFor(agent);
       agent.cardEl.classList.add("has-color");
       agent.cardEl.style.setProperty("--agent-color", neon);
       agent.cardEl.style.setProperty("--neon-color", neon);
