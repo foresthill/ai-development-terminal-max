@@ -85,6 +85,20 @@ const fmtMem = (bytes: number): string =>
 const WORK_CPU = 8;
 const WORK_HOLD_MS = 4000;
 
+// Memory pressure thresholds (bytes). CEF (Chromium) + multiple live `claude` (node) subtrees
+// add up fast, so the per-window and running-total readouts tint amber past "warn" and red past
+// "high" — a glanceable cue to close unused windows (which now actually frees the subtree; see
+// kill_pty). Per-window: a single claude agent commonly sits ~1–3 GB. Total: across all windows.
+const MEM_WARN_WIN = 2e9;
+const MEM_HIGH_WIN = 4e9;
+const MEM_WARN_TOTAL = 8e9;
+const MEM_HIGH_TOTAL = 16e9;
+/// Tag an element with mem-warn / mem-high (or neither) by crossing two byte thresholds.
+const setMemLevel = (el: HTMLElement, bytes: number, warn: number, high: number): void => {
+  el.classList.toggle("mem-warn", bytes >= warn && bytes < high);
+  el.classList.toggle("mem-high", bytes >= high);
+};
+
 /// Show a cwd in the (left-aligned, ltr) path field so its TAIL — the current folder,
 /// which is what matters since roots repeat — stays visible. The real path is kept on
 /// dataset.full (focus restores it for editing); when it overflows, the value is
@@ -355,6 +369,7 @@ export class App {
         }
         a.cpu = aCpu;
         a.cpuEl.textContent = `⚡${Math.round(aCpu)}% · ${fmtMem(aMem)}`;
+        setMemLevel(a.cpuEl, aMem, MEM_WARN_WIN, MEM_HIGH_WIN);
         sumCpu += aCpu;
         sumMem += aMem;
         n++;
@@ -383,6 +398,8 @@ export class App {
       // Running total across every live agent (all projects). CPU% is summed
       // across cores, so it can exceed 100%.
       this.totalEl.textContent = n ? `Σ ⚡${Math.round(sumCpu)}% · ${fmtMem(sumMem)}` : "";
+      setMemLevel(this.totalEl, n ? sumMem : 0, MEM_WARN_TOTAL, MEM_HIGH_TOTAL);
+      this.totalEl.title = n && sumMem >= MEM_WARN_TOTAL ? t("mem.heavy", fmtMem(sumMem)) : "";
     } catch {
       // sysinfo unavailable — skip this tick.
     }

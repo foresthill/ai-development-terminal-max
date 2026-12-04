@@ -19,6 +19,9 @@ struct PtySession {
     master: Box<dyn MasterPty + Send>,
     writer: Box<dyn Write + Send>,
     child: Box<dyn portable_pty::Child + Send + Sync>,
+    /// The shell's pid, captured at spawn. It's the PTY session/group leader (pgid == pid),
+    /// so killing the negative pid reaps the whole subtree on teardown — see `kill_pty`.
+    pid: u32,
 }
 
 /// Global registry of live sessions, keyed by the frontend-supplied id.
@@ -158,6 +161,7 @@ pub fn spawn_pty(
             master: pair.master,
             writer,
             child,
+            pid,
         },
     );
     Ok(pid)
@@ -278,11 +282,64 @@ pub fn home_dir() -> String {
     std::env::var("HOME").unwrap_or_else(|_| "/".to_string())
 }
 
-/// Kill the child process and drop the session.
+/// Kill a PTY session and its ENTIRE process subtree, then reap it.
+///
+/// This is the memory-leak fix. `portable_pty`'s `child.kill()` signals ONLY the direct child —
+/// the login shell. Any `claude` (a node process) the shell launched, and node's own worker
+/// subprocesses, are NOT the shell's children in a way that cascades: killing just the shell
+/// leaves them orphaned and still resident, so closing a window/tab never freed the agent's RAM
+/// (observed: Claude ~11.8 GB lingering). The shell IS the PTY session/group leader (portable_pty
+/// calls `setsid`, so its pgid == its pid), so signalling the whole process group (`kill(-pid)`)
+/// reaches the shell AND every descendant. Proven on Linux 2026-12-04: killing only the leader
+/// leaks the child; `killpg` frees the whole group.
+///
+/// Teardown runs on a detached thread so the graceful grace period never blocks the UI: SIGHUP +
+/// SIGTERM give claude a moment to exit cleanly (it persists via `--continue`), then SIGKILL
+/// guarantees any straggler (a node worker that ignored the earlier signals) is reaped.
 #[tauri::command]
 pub fn kill_pty(registry: tauri::State<'_, PtyRegistry>, id: String) -> Result<(), String> {
     if let Some(mut session) = registry.0.lock().unwrap().remove(&id) {
-        let _ = session.child.kill();
+        let pid = session.pid;
+        std::thread::spawn(move || {
+            kill_group_graceful(pid);
+            let _ = session.child.kill(); // direct-child fallback (covers a non-group-leader edge)
+            let _ = session.child.wait(); // reap the shell so it doesn't linger as a zombie
+            // `session` (master + writer) drops here, closing the PTY fds.
+        });
     }
     Ok(())
 }
+
+/// Signal the whole PTY process group: SIGHUP + SIGTERM (graceful), a short grace period, then
+/// SIGKILL (guaranteed). Runs inside the detached teardown thread, so the sleep is off the UI.
+#[cfg(unix)]
+fn kill_group_graceful(pid: u32) {
+    if pid == 0 {
+        return;
+    }
+    let g = pid as libc::pid_t;
+    // SAFETY: plain kill(2) on the process group `-g`; errors (group already gone) are ignored.
+    unsafe {
+        libc::kill(-g, libc::SIGHUP); // a terminal hangup → most CLIs (claude incl.) exit
+        libc::kill(-g, libc::SIGTERM);
+    }
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    unsafe {
+        libc::kill(-g, libc::SIGKILL); // reap anything that ignored HUP/TERM (node workers)
+    }
+}
+
+/// Windows has no POSIX process groups; ConPTY's `child.kill()` ends only the shell. `taskkill
+/// /T` terminates the whole tree (shell → claude → node workers), which is the equivalent fix.
+#[cfg(windows)]
+fn kill_group_graceful(pid: u32) {
+    if pid == 0 {
+        return;
+    }
+    let _ = std::process::Command::new("taskkill")
+        .args(["/PID", &pid.to_string(), "/T", "/F"])
+        .output();
+}
+
+#[cfg(not(any(unix, windows)))]
+fn kill_group_graceful(_pid: u32) {}

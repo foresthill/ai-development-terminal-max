@@ -1336,6 +1336,18 @@ body {
   font-family: Menlo, monospace;
   font-variant-numeric: tabular-nums;
 }
+/* Memory-pressure tint on the per-window (.agent-cpu) and running-total (#agent-total)
+   readouts: amber when heavy, red when very heavy. A glanceable cue to close unused windows
+   (which now frees the whole agent subtree). Set live in app.ts pollStats via setMemLevel(). */
+.agent-cpu.mem-warn,
+#agent-total.mem-warn {
+  color: var(--warn, #e0af68);
+}
+.agent-cpu.mem-high,
+#agent-total.mem-high {
+  color: var(--danger, #f7768e);
+  font-weight: 600;
+}
 /* ▶ + ▾ split button: ▶ runs the current CLI, the caret opens the chooser. */
 .run-group {
   flex: 0 0 auto;

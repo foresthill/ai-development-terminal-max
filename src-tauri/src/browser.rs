@@ -87,7 +87,12 @@ fn http_get(port: u16, path: &str) -> Result<String, String> {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).map_err(|e| e.to_string())?;
     stream.set_read_timeout(Some(Duration::from_secs(5))).ok();
     stream.set_write_timeout(Some(Duration::from_secs(5))).ok();
-    let req = format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
+    // The Host header MUST carry the port: Chrome's DevTools endpoint builds the
+    // `webSocketDebuggerUrl` in /json/version straight from this header, so `Host: 127.0.0.1`
+    // (no port) yields a portless `ws://127.0.0.1/devtools/...` that no WS client can dial
+    // ("could not parse host:port from 127.0.0.1"). Proven against real Chromium 2026-12-04.
+    let req =
+        format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
     stream.write_all(req.as_bytes()).map_err(|e| e.to_string())?;
 
     let mut buf: Vec<u8> = Vec::with_capacity(4096);
@@ -140,6 +145,27 @@ fn complete_body(buf: &[u8]) -> Option<String> {
         Some(String::from_utf8_lossy(&body[..clen]).into_owned())
     } else {
         None
+    }
+}
+
+/// Defensively ensure the CDP ws URL carries a port. Chrome derives `webSocketDebuggerUrl`
+/// from the request Host header (see http_get), so a Host without a port produces
+/// `ws://127.0.0.1/devtools/...` with no port — unparseable by any WS client. We already send
+/// a correct Host, but splice the known port in if the authority still lacks one, so a future
+/// Chrome/Edge quirk can't resurrect the bug.
+fn ensure_ws_port(ws_url: String, port: u16) -> String {
+    let rest = match ws_url.strip_prefix("ws://") {
+        Some(r) => r,
+        None => return ws_url,
+    };
+    let (authority, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, ""),
+    };
+    if authority.contains(':') {
+        ws_url // already has a port
+    } else {
+        format!("ws://{authority}:{port}{path}")
     }
 }
 
@@ -233,6 +259,7 @@ pub fn browser_launch(url: String, headless: bool) -> Result<LaunchInfo, String>
             }
         }
     };
+    let ws_url = ensure_ws_port(ws_url, port);
 
     Ok(LaunchInfo { pid, port, ws_url })
 }
