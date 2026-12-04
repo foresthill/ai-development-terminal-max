@@ -98,4 +98,20 @@ export class ProjectsController {
     saveProjects(this.ctx.saved());
     this.ctx.render();
   }
+
+  /// Rename an OPEN project (double-click its tab). Renames the live project and, if it's a
+  /// saved bookmark, its label too — so the name sticks across restarts (the live project
+  /// name is in the workspace snapshot; render() persists it).
+  async renameProject(p: Project | undefined) {
+    if (!p) return;
+    const v = await askText({ title: t("proj.renameTitle"), value: p.name });
+    if (!v || v === p.name) return;
+    p.name = v;
+    const sp = this.ctx.saved().find((s) => s.path === p.root);
+    if (sp) {
+      sp.label = v;
+      saveProjects(this.ctx.saved());
+    }
+    this.ctx.render();
+  }
 }

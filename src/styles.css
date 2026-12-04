@@ -529,16 +529,27 @@ body {
   gap: 6px;
   margin: 8px 0 10px;
 }
+/* View switcher (All / This project / Insights): a themed segmented control, matching the
+   project tabs — no more bare browser-default grey buttons. */
 .mem-tab {
   font-size: 12px;
   padding: 4px 12px;
   border-radius: 7px;
   cursor: pointer;
   color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  transition: color 0.12s, border-color 0.12s, background 0.12s;
+}
+.mem-tab:hover {
+  color: var(--text);
+  border-color: var(--accent);
 }
 .mem-tab.active {
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--accent-dim);
+  color: var(--accent);
+  border-color: var(--accent);
   font-weight: 600;
 }
 .mem-add {
@@ -628,15 +639,32 @@ body {
   gap: 6px;
   margin-top: 8px;
 }
+/* Secondary buttons in the Sessions dialog (refresh / resume / worktree / export / import):
+   one themed ghost style, so they read as a set and follow the theme. */
 .mem-btn {
   font-size: 11px;
-  padding: 3px 9px;
+  padding: 3px 10px;
   border-radius: 6px;
   cursor: pointer;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  transition: color 0.12s, border-color 0.12s, background 0.12s;
+}
+.mem-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--panel-2);
 }
 .mem-btn.mem-del {
   margin-left: auto;
   color: var(--danger, #e06c75);
+  background: transparent;
+  border-color: transparent;
+}
+.mem-btn.mem-del:hover {
+  border-color: var(--danger, #e06c75);
+  background: transparent;
 }
 /* Claude-session overview additions */
 .mem-hint {

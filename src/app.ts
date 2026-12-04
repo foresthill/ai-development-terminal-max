@@ -308,6 +308,10 @@ export class App {
         if (s.cwd) x.layer.liveCwd = s.cwd;
         x.layer.procs = s.procs; // >1 ⇒ a command is running in this tab (used by setAgentCwd)
         x.layer.agentName = s.agent || null; // detected agent CLI in this tab (typed or ▶)
+        // Relabel the tab live to the detected agent (shell running claude → "claude"), so a
+        // tab where you TYPED claude reads as a claude tab; reverts to its title when it exits.
+        const lbl = x.layer.tabEl?.querySelector(".ltab-label");
+        if (lbl) lbl.textContent = x.layer.agentName || x.layer.title;
       });
       let sumCpu = 0;
       let sumMem = 0;
@@ -1394,6 +1398,7 @@ export class App {
         this.view = "project";
         this.render();
       },
+      renameProject: (i) => void this.projectsCtrl.renameProject(this.projects[i]),
       setLayer: (agent, li, ai) => {
         agent.active = li;
         this.focused = ai;

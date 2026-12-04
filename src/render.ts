@@ -32,6 +32,7 @@ export interface RenderCtx {
   elements: boolean; // 五行 window colouring on/off (settings toggle)
   saved: SavedProject[];
   selectProject(i: number): void;
+  renameProject(i: number): void; // double-click a project tab to rename the open project
   setLayer(agent: Agent, li: number, ai: number): void;
   addLayer(agent: Agent, kind: "terminal" | "browser" | "editor", ai: number): void;
   closeLayer(agent: Agent, li: number, ai: number): void;
@@ -165,7 +166,9 @@ function renderLayerTabs(c: RenderCtx, agent: Agent, ai: number) {
     }
     const label = document.createElement("span");
     label.className = "ltab-label";
-    label.textContent = layer.title;
+    // Show the detected agent name when one is running in this tab (e.g. a shell tab where you
+    // typed `claude` reads as "claude"), else the tab's own title. Kept live by the stats poll.
+    label.textContent = layer.agentName || layer.title;
     tab.appendChild(label);
     tab.addEventListener("mousedown", (ev) => {
       ev.stopPropagation();
@@ -344,7 +347,12 @@ function renderStrip(c: RenderCtx) {
     const tab = document.createElement("button");
     tab.className = "proj-tab" + (i === c.ap && c.view === "project" ? " active" : "");
     tab.textContent = `${p.isGit ? "⎇" : "•"} ${p.name} (${p.agents.length})`;
+    tab.title = t("tip.projRename");
     tab.addEventListener("click", () => c.selectProject(i));
+    tab.addEventListener("dblclick", (e) => {
+      e.stopPropagation();
+      c.renameProject(i);
+    });
     c.stripEl.appendChild(tab);
   });
 }
