@@ -148,6 +148,17 @@ const HELP_JA = `
 <ul>
   <li><b>▶</b> エージェント起動（<code>--continue</code>で会話再開） ・ <b>×</b> 閉じる ・ プルダウンでエージェント種別</li>
   <li>バッジ <b>⚡CPU% · RAM</b>、<b>⎇ブランチ</b> ・ タイトルはダブルクリックで改名 ・ 📁でcwd選択</li>
+  <li><b>パスバー</b>：そのタブの現在地（<code>cd</code>に追従）。入力で、素のシェルは<b>その場でcd</b>／動作中は<b>新シェルタブ</b>（動いているものは壊さない）</li>
+  <li><b>プロジェクト名</b>：上部タブ／グリッド上の見出しを<b>ダブルクリックで改名</b></li>
+</ul>
+<h4>エージェント検出・五行</h4>
+<ul>
+  <li><b>検出</b>：claude/aider を自動検出（▶でも<b>手打ち</b>でも）。検出タブはラベルが <code>claude</code> になり、前に<b>小さな常時ドット</b>。</li>
+  <li><b>スマート▶</b>：動いているタブがあれば<b>そこへジャンプ</b>、無ければ起動（閉じた後の再起動も ▶）。</li>
+  <li><b>ネオン枠</b>：どれかのタブで生成/実行中のとき窓が五行カラーで回る。稼働タブはタブ自体も発光。</li>
+  <li><b>五行チップ（木火土金水）</b>：クリックで<b>元素＝色</b>と<b>回転の向き</b>（↻発散/創造・↺収斂/安定）を切替。設定で<b>五行 ON/OFF</b>。</li>
+  <li><b>言語</b>：トップレベルの<b>言語</b>メニューで即切替。</li>
+  <li>詳しくは <code>docs/MANUAL.md</code>。</li>
 </ul>
 <h4>永続化と再開</h4>
 <ul>
@@ -187,6 +198,17 @@ const HELP_EN = `
 <ul>
   <li><b>▶</b> launch the agent (<code>--continue</code> resumes) ・ <b>×</b> close ・ dropdown picks the agent</li>
   <li>badges <b>⚡CPU% · RAM</b>, <b>⎇ branch</b> ・ double-click the title to rename ・ 📁 picks cwd</li>
+  <li><b>Path bar</b>: the tab's current dir (follows <code>cd</code>). Typing a path: a bare shell <b>cd's in place</b>; a busy/claude tab opens a <b>new shell tab</b> (never destroys what's running)</li>
+  <li><b>Project name</b>: double-click the top tab or the header above the grid to <b>rename</b></li>
+</ul>
+<h4>Agent detection & 五行</h4>
+<ul>
+  <li><b>Detection</b>: claude/aider is auto-detected (via ▶ or <b>typed by hand</b>). A detected tab relabels to <code>claude</code> with a <b>small steady dot</b> before it.</li>
+  <li><b>Smart ▶</b>: if an agent is running in a tab, <b>jump to it</b>; otherwise launch (so ▶ also reopens claude after its tab was closed).</li>
+  <li><b>Neon frame</b>: the window spins in its 五行 colour while an agent is generating in any tab; the busy tab glows too.</li>
+  <li><b>五行 chip (木火土金水)</b>: click to pick the <b>element = colour</b> and flip the <b>spin direction</b> (↻ diverge/create · ↺ converge/stabilise). Toggle <b>五行 on/off</b> in Settings.</li>
+  <li><b>Language</b>: switch instantly from the top-level <b>Language</b> menu.</li>
+  <li>Full guide: <code>docs/MANUAL.md</code>.</li>
 </ul>
 <h4>Persistence & resume</h4>
 <ul>
