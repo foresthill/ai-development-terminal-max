@@ -320,7 +320,11 @@ export class App {
         for (const l of a.layers) {
           if (l.kind !== "terminal" || !l.pty) continue;
           const s = statOf.get(l);
-          if (!s) continue;
+          if (!s) {
+            l.working = false;
+            l.tabEl?.classList.toggle("ltab-working", false);
+            continue;
+          }
           aCpu += s.cpu;
           aMem += s.mem;
           if (s.procs > 1) {
@@ -328,6 +332,11 @@ export class App {
             if (s.cpu >= WORK_CPU) anyBusy = true;
           }
           if (l.lastOutput && now - l.lastOutput <= 1500) allQuiet = false;
+          // Per-TAB working glow: so you can see WHICH tab is busy (e.g. claude in a
+          // background tab). Same CPU proxy + hysteresis as the card, per layer.
+          if (s.procs > 1 && s.cpu >= WORK_CPU) l.busyUntil = now + WORK_HOLD_MS;
+          l.working = a.running && s.procs > 1 && (l.busyUntil ?? 0) > now;
+          l.tabEl?.classList.toggle("ltab-working", !!l.working);
         }
         a.cpu = aCpu;
         a.cpuEl.textContent = `⚡${Math.round(aCpu)}% · ${fmtMem(aMem)}`;

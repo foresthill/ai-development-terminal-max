@@ -1491,6 +1491,24 @@ body {
   z-index: 2;
   bottom: -1px;
 }
+/* A tab whose own shell is actively working (e.g. claude generating in a background tab):
+   the tab glows in the window's 五行 colour so you can see WHICH tab is busy, not just that
+   the window is. Pulses gently rather than the card's full rotating ring (a tab is tiny). */
+.ltab-working {
+  border-color: var(--neon-color, var(--accent));
+  color: var(--neon-color, var(--accent));
+  box-shadow:
+    0 0 0 1px var(--neon-color, var(--accent)),
+    0 0 9px color-mix(in srgb, var(--neon-color, var(--accent)) 55%, transparent);
+  animation: ltab-pulse 1.4s ease-in-out infinite;
+}
+@keyframes ltab-pulse {
+  0%, 100% { box-shadow: 0 0 0 1px var(--neon-color, var(--accent)), 0 0 9px color-mix(in srgb, var(--neon-color, var(--accent)) 55%, transparent); }
+  50% { box-shadow: 0 0 0 1px var(--neon-color, var(--accent)), 0 0 3px color-mix(in srgb, var(--neon-color, var(--accent)) 30%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ltab-working { animation: none; }
+}
 .ltab-ico {
   width: 11px;
   height: 11px;

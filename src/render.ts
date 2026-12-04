@@ -152,7 +152,9 @@ function renderLayerTabs(c: RenderCtx, agent: Agent, ai: number) {
   agent.tabsEl.replaceChildren();
   agent.layers.forEach((layer, li) => {
     const tab = document.createElement("button");
-    tab.className = "ltab" + (li === agent.active ? " active" : "");
+    tab.className =
+      "ltab" + (li === agent.active ? " active" : "") + (layer.working ? " ltab-working" : "");
+    layer.tabEl = tab; // the poll glows this live when the tab is busy (claude working in it)
     if (layer.kind === "subagent") {
       const ic = document.createElement("span");
       ic.className = "ltab-emoji";

@@ -31,6 +31,9 @@ export interface Layer {
   cwd?: string | null; // spawn dir captured at creation (the lazy-spawn source)
   liveCwd?: string | null; // where THIS tab's shell actually is now (after `cd`); persisted per-tab
   procs?: number; // live process-subtree count for THIS tab (>1 ⇒ a command is running in it)
+  working?: boolean; // THIS tab is actively busy (agent generating/running) — glows the tab
+  busyUntil?: number; // per-tab hysteresis for `working` (perf-clock), like the card's
+  tabEl?: HTMLElement; // this tab's button in the strip (so the poll can glow it live)
   autoRun?: string; // typed into the interactive shell once spawned (e.g. "claude")
   lastOutput?: number; // performance.now() of the last PTY output (for idle status)
   iframe?: HTMLIFrameElement;
