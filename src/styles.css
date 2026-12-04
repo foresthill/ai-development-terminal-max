@@ -1571,6 +1571,20 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .ltab-working { animation: none; }
 }
+/* Persistent "an agent (claude/aider) lives in this tab" dot — shown whenever one is detected,
+   idle or busy (the pulsing glow above is only while it's actively working). In the window's
+   五行 colour. */
+.ltab-agent .ltab-label::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: middle;
+  background: var(--neon-color, var(--accent));
+  box-shadow: 0 0 4px color-mix(in srgb, var(--neon-color, var(--accent)) 70%, transparent);
+}
 .ltab-ico {
   width: 11px;
   height: 11px;

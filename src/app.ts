@@ -349,6 +349,9 @@ export class App {
           l.working = isAgentTab && (l.busyUntil ?? 0) > now;
           if (l.working) anyWorking = true;
           l.tabEl?.classList.toggle("ltab-working", !!l.working);
+          // Persistent "an agent lives in this tab" mark (a steady dot), shown whenever an
+          // agent is detected here — idle OR busy — distinct from the working pulse.
+          l.tabEl?.classList.toggle("ltab-agent", isAgentTab);
         }
         a.cpu = aCpu;
         a.cpuEl.textContent = `⚡${Math.round(aCpu)}% · ${fmtMem(aMem)}`;
