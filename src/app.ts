@@ -248,7 +248,10 @@ export class App {
     window.setTimeout(() => void checkForUpdates({ silent: true }), 4000);
     // Native menu bar: every toolbar action (plus language/theme/permission and the
     // update check) surfaced the macOS way. See menu.ts. No-op outside Tauri.
-    void installAppMenu({ setTheme: (id) => this.setTheme(id) });
+    void installAppMenu({
+      setTheme: (id) => this.setTheme(id),
+      onLangChange: () => this.render(), // re-render the app body so a menu language switch applies
+    });
   }
 
   private onPtyExit(payload: string) {

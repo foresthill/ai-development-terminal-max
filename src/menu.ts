@@ -24,6 +24,11 @@ export interface MenuCtx {
   /** Apply a theme AND repaint open terminals — the same thing the Settings dialog
    *  does. Lives in the App because repainting needs the agent/terminal list. */
   setTheme(id: ThemeId): void;
+  /** Re-render the whole app after a language change. setLang() refreshes the static
+   *  [data-i18n] markup, but the dynamically rendered UI (agent windows, buttons,
+   *  tooltips built in JS via t()) only updates on a render — without this, switching
+   *  language from the menu looked like it "didn't switch". */
+  onLangChange(): void;
 }
 
 const THEMES: { id: ThemeId; label: string }[] = [
@@ -115,10 +120,12 @@ async function build(ctx: MenuCtx): Promise<void> {
     items: [
       await check("m-lang-en", "English", curLang === "en", () => {
         setLang("en");
+        ctx.onLangChange(); // re-render the app body, not just the static labels + menu
         rebuild();
       }),
       await check("m-lang-ja", "日本語", curLang === "ja", () => {
         setLang("ja");
+        ctx.onLangChange();
         rebuild();
       }),
     ],
@@ -143,7 +150,6 @@ async function build(ctx: MenuCtx): Promise<void> {
       await item("m-zoom", t("menu.zoom"), click("btn-zoom")),
       await item("m-layout", t("menu.layout"), click("btn-layout")),
       await sep(),
-      langMenu,
       themeMenu,
       await sep(),
       await PredefinedMenuItem.new({ item: "Fullscreen", text: t("menu.fullscreen") }),
@@ -193,8 +199,9 @@ async function build(ctx: MenuCtx): Promise<void> {
     items: [await item("m-help", t("menu.help"), click("btn-help"))],
   });
 
+  // 言語 / Language is a top-level menu (not buried under View) so it's easy to find.
   const menu = await Menu.new({
-    items: [appMenu, fileMenu, editMenu, viewMenu, agentMenu, windowMenu, helpMenu],
+    items: [appMenu, fileMenu, editMenu, viewMenu, agentMenu, langMenu, windowMenu, helpMenu],
   });
   await menu.setAsAppMenu();
 }
