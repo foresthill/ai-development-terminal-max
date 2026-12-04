@@ -66,6 +66,7 @@ export interface Agent {
   priority: number; // 0 none · 1 low · 2 mid · 3 high — drives size/color emphasis
   element: Element; // 五行 identity (木火土金水): the ONE per-window colour (card wash + neon ring)
   spin: Spin; // neon ring direction: "cw" = 発散/創造, "ccw" = 収斂/安定 (set via the 五行 chip)
+  icon: string | null; // optional emoji handle shown on the chip IN PLACE of the element glyph (memory chunk); null = glyph
   layers: Layer[];
   active: number; // index of front layer
   cardEl: HTMLElement;
@@ -1002,6 +1003,7 @@ export function createAgent(index: number): Agent {
     priority: 0,
     element: elementAt(index), // windows cycle 木→火→土→金→水 so neighbours differ
     spin: "cw", // default: clockwise (発散/創造); flip to ccw (収斂/安定) via the chip chooser
+    icon: null, // no icon by default → the chip shows the 五行 glyph; pick one via the chip chooser
     layers: [],
     active: 0,
     cardEl,

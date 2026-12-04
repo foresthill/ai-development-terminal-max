@@ -1216,11 +1216,51 @@ body {
 /* 五行 chooser popup: a row of element glyphs + a spin-direction toggle */
 .popmenu-elements {
   padding: 8px;
-  min-width: 150px;
+  min-width: 232px;
+}
+/* small section label inside the window-mark chooser (元素 / アイコン / 回転) */
+.elem-section {
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+  margin: 8px 2px 4px;
+}
+.elem-section:first-child {
+  margin-top: 0;
 }
 .elem-swatches {
   display: flex;
   gap: 4px;
+}
+/* icon picker: a compact grid of emoji handles + a leading "none" tile (element glyph) */
+.elem-icons {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 2px;
+}
+.elem-icon {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.elem-icon:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.elem-icon.active {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.elem-icon-none {
+  font-weight: 700;
+  text-shadow: 0 0 6px currentColor;
 }
 .elem-swatch {
   flex: 1 1 0;

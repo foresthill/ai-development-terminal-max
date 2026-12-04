@@ -707,12 +707,17 @@ export class App {
         agent.elemEl,
         agent.element,
         agent.spin,
+        agent.icon,
         (el) => {
           agent.element = el;
           this.render();
         },
         (s) => {
           agent.spin = s;
+          this.render();
+        },
+        (ic) => {
+          agent.icon = ic;
           this.render();
         },
       );

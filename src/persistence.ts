@@ -3,6 +3,7 @@
 import { Project, createProject } from "./project";
 import { Agent, Layer } from "./agent";
 import { isElement, isSpin } from "./elements";
+import { isAgentIcon } from "./icons";
 import { PermMode } from "./render";
 
 const STORE_KEY = "aidt-workspace";
@@ -100,6 +101,7 @@ export interface AgentSnap {
   priority?: number; // window priority (0-3); absent = none
   element?: string; // 五行 identity ("wood".."water") — the one per-window colour; absent = by index
   spin?: string; // neon spin ("cw"|"ccw"); absent = "cw"
+  icon?: string | null; // optional emoji handle shown on the chip; absent/null = the element glyph
   active: number;
   layers: LayerSnap[];
 }
@@ -176,6 +178,7 @@ export function buildSnapshot(projects: Project[], s: Settings): WorkspaceSnap {
         priority: a.priority,
         element: a.element,
         spin: a.spin,
+        icon: a.icon,
         active: a.active,
         layers: a.layers
           // subagent + editor layers are ephemeral (editor holds a live buffer), never persisted
@@ -245,6 +248,9 @@ export function restoreProjects(
       // 五行 identity + neon spin: keep the persisted values, else newAgent's index default.
       if (isElement(as.element)) agent.element = as.element;
       if (isSpin(as.spin)) agent.spin = as.spin;
+      // Optional icon handle: restore only a still-valid one (a removed icon from an older build
+      // drops back to the element glyph rather than rendering broken).
+      if (isAgentIcon(as.icon)) agent.icon = as.icon;
       b.fillAgentSelect(agent);
       b.refreshBranch(agent);
       for (let li = 0; li < (as.layers ?? []).length; li++) {

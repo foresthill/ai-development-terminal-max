@@ -119,7 +119,10 @@ export function renderAll(c: RenderCtx) {
       agent.cardEl.style.setProperty("--agent-color", neon);
       agent.cardEl.style.setProperty("--neon-color", neon);
       agent.cardEl.dataset.spin = agent.spin;
-      agent.elemEl.textContent = elementGlyph(agent.element);
+      // The chip shows the agent's ICON if one is set (a memory handle), else the 五行 glyph.
+      // Either way it's tinted with the element colour, so colour (気) + icon (chunk) coexist.
+      agent.elemEl.textContent = agent.icon || elementGlyph(agent.element);
+      agent.elemEl.classList.toggle("has-icon", !!agent.icon);
       agent.elemEl.style.color = neon;
       agent.elemEl.hidden = false;
     } else {

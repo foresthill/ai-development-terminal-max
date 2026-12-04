@@ -116,6 +116,7 @@ import { ThemeId } from "./theme";
 import { WindowStyle } from "./window-style";
 import { t, Lang, getLang } from "./i18n";
 import { type Element, type Spin, ELEMENTS, elementColor, elementGlyph, elementLabel } from "./elements";
+import { AGENT_ICONS } from "./icons";
 import { getVersion } from "@tauri-apps/api/app";
 
 const HELP_JA = `
@@ -602,8 +603,10 @@ export function openElementMenu(
   anchor: HTMLElement,
   current: Element,
   spin: Spin,
+  icon: string | null,
   onElement: (e: Element) => void,
   onSpin: (s: Spin) => void,
+  onIcon: (i: string | null) => void,
 ) {
   document.querySelector(".popmenu")?.remove();
   const menu = document.createElement("div");
@@ -622,8 +625,15 @@ export function openElementMenu(
       close();
     }
   };
+  const section = (label: string) => {
+    const h = document.createElement("div");
+    h.className = "elem-section";
+    h.textContent = label;
+    menu.appendChild(h);
+  };
 
-  // Row of element swatches (glyph in its own colour); click picks that element.
+  // --- 元素（色＝意味＝気）: row of element swatches (glyph in its own colour) ---
+  section(t("elem.sectionElement"));
   const row = document.createElement("div");
   row.className = "elem-swatches";
   for (const el of ELEMENTS) {
@@ -643,7 +653,40 @@ export function openElementMenu(
   }
   menu.appendChild(row);
 
-  // Spin toggle: shows the current direction + its meaning; click flips it.
+  // --- アイコン（記憶の手がかり）: optional emoji shown on the chip in place of the glyph.
+  // Keeps the element colour; "なし" reverts to the glyph. Lets non-五行 users chunk windows. ---
+  section(t("elem.sectionIcon"));
+  const icons = document.createElement("div");
+  icons.className = "elem-icons";
+  // "none" tile first — revert to the element glyph.
+  const none = document.createElement("button");
+  none.className = "elem-icon elem-icon-none" + (icon ? "" : " active");
+  none.textContent = elementGlyph(current);
+  none.title = t("elem.iconNone");
+  none.style.color = elementColor(current);
+  none.addEventListener("mousedown", (e) => e.stopPropagation());
+  none.addEventListener("click", (e) => {
+    e.stopPropagation();
+    close();
+    onIcon(null);
+  });
+  icons.appendChild(none);
+  for (const ic of AGENT_ICONS) {
+    const b = document.createElement("button");
+    b.className = "elem-icon" + (ic === icon ? " active" : "");
+    b.textContent = ic;
+    b.addEventListener("mousedown", (e) => e.stopPropagation());
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      close();
+      onIcon(ic);
+    });
+    icons.appendChild(b);
+  }
+  menu.appendChild(icons);
+
+  // --- 回転（発散/収斂）: spin toggle — shows the current direction + meaning; click flips it. ---
+  section(t("elem.sectionSpin"));
   const spinBtn = document.createElement("button");
   spinBtn.className = "elem-spin";
   spinBtn.textContent = spin === "cw" ? t("elem.cw") : t("elem.ccw");
