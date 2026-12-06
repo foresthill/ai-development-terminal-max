@@ -185,6 +185,7 @@ export class App {
   private labsSpinSpeed = false; // neon ring spin speed ∝ CPU (work intensity)
   private cycleStart = performance.now(); // t0 for the colour cycle phase
   private cycleTimer: number | undefined; // interval that re-tints while the cycle is on
+  private memWarned = false; // one-shot latch for the "total memory is high" toast (re-arms on drop)
   private shell = "/bin/zsh";
   private shellArgs: string[] = ["-l"]; // login-shell args per platform (set in init)
   private home = "";
@@ -436,6 +437,16 @@ export class App {
       this.totalEl.textContent = n ? `Σ ⚡${Math.round(sumCpu)}% · ${fmtMem(sumMem)}` : "";
       setMemLevel(this.totalEl, n ? sumMem : 0, MEM_WARN_TOTAL, MEM_HIGH_TOTAL);
       this.totalEl.title = n && sumMem >= MEM_WARN_TOTAL ? t("mem.heavy", fmtMem(sumMem)) : "";
+      // One-shot warning when the combined agent RAM first crosses the high line — nudges ⏏/close.
+      // Re-arms only after it drops back below the warn line, so it never spams tick-to-tick.
+      if (n && sumMem >= MEM_HIGH_TOTAL) {
+        if (!this.memWarned) {
+          this.memWarned = true;
+          toast(t("mem.warnToast", fmtMem(sumMem)), "error");
+        }
+      } else if (sumMem < MEM_WARN_TOTAL) {
+        this.memWarned = false;
+      }
     } catch {
       // sysinfo unavailable — skip this tick.
     }
@@ -1155,15 +1166,27 @@ export class App {
     });
     if (!ok) return;
     let freed = 0;
+    const removed = new Set<Layer>();
     agent.layers.forEach((l, i) => {
-      if (l.kind !== "terminal" || !l.pty) return;
-      const fresh = this.shellLayer(l.liveCwd || agent.liveCwd || agent.cwd); // keep each tab's cwd
-      disposeLayer(l); // kills the PTY process GROUP → frees claude + its children
-      agent.layers[i] = fresh;
-      agent.stackEl.appendChild(fresh.el);
-      this.observeLayer(fresh);
-      freed++;
+      if (l.kind === "terminal" && l.pty) {
+        const fresh = this.shellLayer(l.liveCwd || agent.liveCwd || agent.cwd); // keep each tab's cwd
+        disposeLayer(l); // kills the PTY process GROUP → frees claude + its children
+        agent.layers[i] = fresh;
+        agent.stackEl.appendChild(fresh.el);
+        this.observeLayer(fresh);
+        freed++;
+      } else if (l.kind === "browser" && l.cdpPid != null) {
+        // CDP browser tab = a headless Chrome (hundreds of MB). disposeLayer's cleanup() kills it;
+        // drop the tab (reopen with ⌥⇧B). Plain iframe browsers hold no process, so leave them.
+        disposeLayer(l);
+        removed.add(l);
+        freed++;
+      }
     });
+    if (removed.size) {
+      agent.layers = agent.layers.filter((l) => !removed.has(l));
+      if (agent.active >= agent.layers.length) agent.active = Math.max(0, agent.layers.length - 1);
+    }
     if (!freed) {
       toast(t("toast.releaseNone"));
       return;

@@ -114,6 +114,7 @@ const en: Record<string, string> = {
   "elem.cw": "spin ↻ — diverge / create",
   "elem.ccw": "spin ↺ — converge / stabilise",
   "mem.heavy": "Memory is heavy ({0}). Closing an unused window/tab frees its agent.",
+  "mem.warnToast": "Agents are using a lot of memory ({0}). Use ⏏ to free a window, or close unused ones.",
   "tip.memFree": "release this window's memory — end the agent (frees claude's RAM); tabs stay, ▶ resumes",
   "confirm.release.title": "Release this window's memory?",
   "confirm.release.body":
@@ -477,6 +478,7 @@ const ja: Record<string, string> = {
   "elem.cw": "回転 ↻ — 発散 / 創造",
   "elem.ccw": "回転 ↺ — 収斂 / 安定",
   "mem.heavy": "メモリ消費が大きめです（{0}）。使わない窓/タブを閉じるとそのエージェントを解放します。",
+  "mem.warnToast": "エージェントのメモリ使用が大きいです（{0}）。⏏ で窓を解放、または使わない窓を閉じてください。",
   "tip.memFree": "この窓のメモリを解放 — エージェントを終了（claudeのRAMを解放）。タブは保持、▶で再開",
   "confirm.release.title": "この窓のメモリを解放しますか？",
   "confirm.release.body":
