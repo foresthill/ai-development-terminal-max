@@ -184,6 +184,7 @@ jobs:
             | OS | ダウンロードするファイル |
             |---|---|
             | 🍎 **macOS**（Apple Silicon / M系） | `..._aarch64.dmg` |
+            | 🍎 **macOS**（Intel） | `..._x64.dmg`（**メジャー版 `vX.Y.0` のみ提供**） |
             | 🪟 **Windows** | `..._x64-setup.exe`（推奨）または `..._x64_en-US.msi` |
             | 🐧 **Linux** | `..._amd64.AppImage`（そのまま実行）／ `..._amd64.deb`（Debian・Ubuntu）／ `...x86_64.rpm`（Fedora・RHEL） |
 
@@ -207,6 +208,7 @@ jobs:
             | OS | File to download |
             |---|---|
             | 🍎 **macOS** (Apple Silicon) | `..._aarch64.dmg` |
+            | 🍎 **macOS** (Intel) | `..._x64.dmg` (**major `vX.Y.0` releases only**) |
             | 🪟 **Windows** | `..._x64-setup.exe` (recommended) or `..._x64_en-US.msi` |
             | 🐧 **Linux** | `..._amd64.AppImage` (portable) / `..._amd64.deb` (Debian/Ubuntu) / `...x86_64.rpm` (Fedora/RHEL) |
 
@@ -229,3 +231,106 @@ jobs:
           # pre-release (manual install only).
           prerelease: ${{ contains(github.ref_name, '-') }}
           args: ${{ matrix.args }}
+
+  # Intel macOS (x86_64) — MAJOR releases ONLY: a clean tag ending in ".0" (e.g. v0.4.0).
+  # Patch tags (v0.3.42) skip it, so routine releases stay fast. This is a SEPARATE, ISOLATED
+  # job: it `needs: release` (so the release + its body already exist and tauri-action just MERGES
+  # the darwin-x86_64 entry into latest.json, the same way the 3 matrix legs do), and a failure
+  # here never fails the arm64 / Windows / Linux builds — those publish regardless.
+  #
+  # GitHub has no usable Intel macOS runner (macos-13 starves), so we CROSS-COMPILE x86_64 from the
+  # arm64 runner. The cmake crate sets CMAKE_OSX_ARCHITECTURES from the Rust target, and we
+  # provision the macosx64 CEF build (Intel Chromium). First run on a .0 tag may need a fix-up pass.
+  release-macos-intel:
+    needs: release
+    if: ${{ github.event_name == 'push' && endsWith(github.ref_name, '.0') && !contains(github.ref_name, '-') }}
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install CEF build tools (macOS)
+        run: brew install cmake ninja
+
+      - name: Cache CEF (macOS x86_64)
+        uses: actions/cache@v4
+        with:
+          path: ~/cef
+          key: cef-macosx64-154.0.34-minimal-v3
+
+      # Same provisioning as the arm64 job, but the macosx64 (Intel) CEF distribution.
+      - name: Provision CEF + set CEF_PATH (macOS x86_64)
+        run: |
+          set -euo pipefail
+          DIST="$HOME/cef/dist"
+          echo "Fetching CEF index (curl, no 10MiB cap)…"
+          curl -sSL https://cef-builds.spotifycdn.com/index.json -o /tmp/cef-index.json
+          python3 -c "import json; d=json.load(open('/tmp/cef-index.json')); vs=[v for v in d['macosx64']['versions'] if v['cef_version'].startswith('154.0.34+')]; assert vs,'no CEF 154.0.34 in index'; fs=[f for f in vs[0]['files'] if f['type']=='minimal'] or [f for f in vs[0]['files'] if f['type']=='standard']; f=fs[0]; open('/tmp/cef-url','w').write('https://cef-builds.spotifycdn.com/'+f['name']); open('/tmp/cef-archive.json','w').write(json.dumps({'type':f['type'],'name':f['name'],'sha1':f['sha1']}))"
+          if [ ! -d "$DIST/Chromium Embedded Framework.framework" ]; then
+            echo "Assembling CEF dist…"
+            rm -rf "$HOME/cef/extract" "$DIST"
+            mkdir -p "$HOME/cef/extract" "$DIST"
+            URL="$(cat /tmp/cef-url)"; echo "Downloading CEF: $URL"
+            curl -sSL "$URL" -o /tmp/cef.tar.bz2
+            tar -xjf /tmp/cef.tar.bz2 -C "$HOME/cef/extract"
+            SRC="$(find "$HOME/cef/extract" -maxdepth 1 -type d -name 'cef_binary_*' | head -1)"
+            test -n "$SRC"
+            ditto "$SRC/Release" "$DIST"
+            ditto "$SRC/include" "$DIST/include"
+            ditto "$SRC/libcef_dll" "$DIST/libcef_dll"
+            ditto "$SRC/cmake" "$DIST/cmake"
+            cp "$SRC/CMakeLists.txt" "$DIST/"
+            cp "$SRC/CREDITS.html" "$DIST/" 2>/dev/null || true
+            rm -rf "$HOME/cef/extract" /tmp/cef.tar.bz2
+          fi
+          cp /tmp/cef-archive.json "$DIST/archive.json"
+          test -d "$DIST/Chromium Embedded Framework.framework"
+          echo "CEF_PATH=$DIST" >> "$GITHUB_ENV"
+          echo "Using CEF_PATH=$DIST"; ls -1 "$DIST"
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: x86_64-apple-darwin
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Uploads into the EXISTING release (created by `release`): tauri-action merges the
+      # darwin-x86_64 updater entry + the _x64.dmg. No releaseBody here (the release already has it).
+      - name: Build and release (x86_64)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "AI Dev Terminal MAX ${{ github.ref_name }}"
+          releaseDraft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          args: --target x86_64-apple-darwin

@@ -19,9 +19,11 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
 
 - [ ] **git 増減 → 回転向き自動（Labs）**：Rust に worktree churn 取得コマンド追加 → spin 自動。
 - [ ] **app.ts リファクタ（健全化）**：1822行 → `agent-controller.ts` 抽出（挙動不変・要実機確認）。
-- [ ] **Intel Mac(x86_64) 対応（メジャー版のみ）**：`v*.*.0` タグ限定でビルド。要検討＝GitHub の Intel
-      macOS ランナーが実質利用不可 → arm64 ランナーから x86_64 **クロスコンパイル**が必要で、
-      同梱 Chromium(CEF) の x86_64 クロスビルドが難所。独立ジョブ(他ビルドに無影響)で best-effort 予定。
+- [x] **Intel Mac(x86_64) 対応（0.4.0〜・メジャー版のみ）**：`v*.*.0` タグ限定の独立ジョブ
+      `release-macos-intel`（`needs: release`・他ビルドに無影響）。arm64 ランナーから x86_64 を
+      クロスコンパイル、macosx64 CEF を provision、`_x64.dmg` ＋ darwin-x86_64 自動更新を同一
+      リリースにマージ。**初回(v0.4.0)は要観察**＝CEF x86_64 クロスビルドが未検証。失敗しても
+      arm64/Win/Linux は公開される。緑にならなければ修正して再タグ。
 
 ## あとで（Later）
 
