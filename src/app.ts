@@ -348,8 +348,13 @@ export class App {
           continue;
         }
         primaryOf.set(a, primary);
-        for (const l of a.layers)
+        for (const l of a.layers) {
           if (l.kind === "terminal" && l.pty) items.push({ agent: a, layer: l, pid: l.pty.pid });
+          // CDP browser tab = a headless Chrome with a known pid — sample it too so its RAM shows
+          // up (in the browser bar) and counts toward the window/total memory (and the ⏏/warning).
+          else if (l.kind === "browser" && l.cdpPid != null)
+            items.push({ agent: a, layer: l, pid: l.cdpPid });
+        }
       }
     if (!items.length) {
       this.totalEl.textContent = "";
@@ -409,6 +414,17 @@ export class App {
           // Persistent "an agent lives in this tab" mark (a steady dot), shown whenever an
           // agent is detected here — idle OR busy — distinct from the working pulse.
           l.tabEl?.classList.toggle("ltab-agent", isAgentTab);
+        }
+        // CDP browser tabs (headless Chrome): add their RAM/CPU to the window total and show each
+        // one's memory in its own browser bar (.cdp-mem) — answers "can we see the browser's RAM".
+        for (const l of a.layers) {
+          if (l.kind !== "browser" || l.cdpPid == null) continue;
+          const s = statOf.get(l);
+          if (!s) continue;
+          aCpu += s.cpu;
+          aMem += s.mem;
+          const me = l.el.querySelector(".cdp-mem");
+          if (me) me.textContent = fmtMem(s.mem);
         }
         a.cpu = aCpu;
         a.cpuEl.textContent = `⚡${Math.round(aCpu)}% · ${fmtMem(aMem)}`;

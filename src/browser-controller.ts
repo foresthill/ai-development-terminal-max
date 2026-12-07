@@ -213,7 +213,10 @@ export function createCdpBrowserLayer(url: string): Layer {
   const reloadBtn = mkBtn("⟳", t("cdp.reload"));
   const goBtn = mkBtn(t("cdp.go"));
   const axBtn = mkBtn(t("cdp.ax"), t("cdp.axTip"));
-  bar.append(dot, backBtn, fwdBtn, reloadBtn, urlInput, goBtn, axBtn);
+  const memEl = document.createElement("span");
+  memEl.className = "cdp-mem"; // this Chrome's RAM, filled by app.ts pollStats
+  memEl.title = t("cdp.memTip");
+  bar.append(dot, backBtn, fwdBtn, reloadBtn, urlInput, goBtn, axBtn, memEl);
 
   const canvas = document.createElement("canvas");
   canvas.className = "cdp-canvas";

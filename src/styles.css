@@ -2106,6 +2106,13 @@ body {
 .cdp-btn:hover {
   background: var(--bg);
 }
+.cdp-mem {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: var(--muted);
+  font-family: Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
 .cdp-canvas {
   flex: 1;
   min-height: 0;

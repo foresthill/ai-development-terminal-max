@@ -184,7 +184,7 @@ jobs:
             | OS | ダウンロードするファイル |
             |---|---|
             | 🍎 **macOS**（Apple Silicon / M系） | `..._aarch64.dmg` |
-            | 🍎 **macOS**（Intel） | `..._x64.dmg`（**メジャー版 `vX.Y.0` のみ提供**） |
+            | 🍎 **macOS**（Intel） | `..._x64.dmg` |
             | 🪟 **Windows** | `..._x64-setup.exe`（推奨）または `..._x64_en-US.msi` |
             | 🐧 **Linux** | `..._amd64.AppImage`（そのまま実行）／ `..._amd64.deb`（Debian・Ubuntu）／ `...x86_64.rpm`（Fedora・RHEL） |
 
@@ -208,7 +208,7 @@ jobs:
             | OS | File to download |
             |---|---|
             | 🍎 **macOS** (Apple Silicon) | `..._aarch64.dmg` |
-            | 🍎 **macOS** (Intel) | `..._x64.dmg` (**major `vX.Y.0` releases only**) |
+            | 🍎 **macOS** (Intel) | `..._x64.dmg` |
             | 🪟 **Windows** | `..._x64-setup.exe` (recommended) or `..._x64_en-US.msi` |
             | 🐧 **Linux** | `..._amd64.AppImage` (portable) / `..._amd64.deb` (Debian/Ubuntu) / `...x86_64.rpm` (Fedora/RHEL) |
 
@@ -232,18 +232,20 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           args: ${{ matrix.args }}
 
-  # Intel macOS (x86_64) — MAJOR releases ONLY: a clean tag ending in ".0" (e.g. v0.4.0).
-  # Patch tags (v0.3.42) skip it, so routine releases stay fast. This is a SEPARATE, ISOLATED
-  # job: it `needs: release` (so the release + its body already exist and tauri-action just MERGES
-  # the darwin-x86_64 entry into latest.json, the same way the 3 matrix legs do), and a failure
-  # here never fails the arm64 / Windows / Linux builds — those publish regardless.
+  # Intel macOS (x86_64). TEMPORARY CADENCE: builds on EVERY clean release tag (not just major
+  # ".0") while Intel is being actively tested on-device — so fixes reach Intel without bumping the
+  # minor each time. To return to major-only later, change the `if` back to also require
+  # `endsWith(github.ref_name, '.0')`. This is a SEPARATE, ISOLATED job: it `needs: release` (so the
+  # release + its body already exist and tauri-action just MERGES the darwin-x86_64 entry into
+  # latest.json, the same way the 3 matrix legs do), and a failure here never fails the
+  # arm64 / Windows / Linux builds — those publish regardless.
   #
   # GitHub has no usable Intel macOS runner (macos-13 starves), so we CROSS-COMPILE x86_64 from the
   # arm64 runner. The cmake crate sets CMAKE_OSX_ARCHITECTURES from the Rust target, and we
-  # provision the macosx64 CEF build (Intel Chromium). First run on a .0 tag may need a fix-up pass.
+  # provision the macosx64 CEF build (Intel Chromium).
   release-macos-intel:
     needs: release
-    if: ${{ github.event_name == 'push' && endsWith(github.ref_name, '.0') && !contains(github.ref_name, '-') }}
+    if: ${{ github.event_name == 'push' && !contains(github.ref_name, '-') }}
     runs-on: macos-latest
     permissions:
       contents: write
