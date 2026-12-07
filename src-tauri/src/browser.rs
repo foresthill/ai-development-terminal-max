@@ -218,7 +218,17 @@ pub fn browser_launch(url: String, headless: bool) -> Result<LaunchInfo, String>
         // (avoids the macOS "Chromium Safe Storage" keychain prompt). Standard for
         // CDP-driven browsers (Playwright/Puppeteer use the same).
         .arg("--password-store=basic")
-        .arg("--use-mock-keychain");
+        .arg("--use-mock-keychain")
+        // Stop Chrome's self-updater + background pings for this automation launch. Without these,
+        // Chrome's Keystone updater runs inside our process tree and, on an older macOS, both (a)
+        // pops Chrome's "couldn't update" dialog and (b) trips the macOS "App Management" privacy
+        // prompt (it looks like we're modifying another app). We only drive a throwaway profile, so
+        // none of this is wanted. Standard automation flags (Playwright/Puppeteer use the same set).
+        .arg("--disable-background-networking")
+        .arg("--disable-component-update")
+        .arg("--disable-sync")
+        .arg("--disable-default-apps")
+        .arg("--no-service-autorun");
     if headless {
         cmd.arg("--headless=new");
     } else {

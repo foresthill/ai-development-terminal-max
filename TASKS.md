@@ -73,3 +73,6 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
 - メモリ仕上げ（0.3.42）：⏏ で CDP ブラウザ(headless Chrome)も解放／総メモリ高域で一度だけ警告トースト。
 - Intel Mac(x86_64) 対応（0.4.0〜・メジャー版のみ）：独立ジョブでクロスコンパイル。実機動作確認済み 🎉
 - git増減→回転向き自動（0.4.1・Labs）：git_churn から 発散/収斂 を推定して spin 自動。
+- CDP ブラウザの Chrome 起動フラグ追加（0.5.0）：--disable-background-networking 等で Chrome の
+  自動更新/バックグラウンド通信を抑止 → 旧 macOS の「Chrome を更新できません」ダイアログと
+  「App Management」プライバシー許可プロンプトを回避（Intel 実機で確認予定）。CDP は維持（検証済み）。
