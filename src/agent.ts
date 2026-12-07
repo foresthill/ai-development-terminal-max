@@ -14,6 +14,10 @@ import { getTermTheme } from "./theme";
 import { t } from "./i18n";
 import { type Element, type Spin, elementAt } from "./elements";
 
+// Platform check for the copy/paste chord (⌘ on macOS, Ctrl elsewhere). navigator is always present
+// in the webview; userAgent is the robust signal (navigator.platform is deprecated).
+const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.userAgent);
+
 export type LayerKind = "terminal" | "browser" | "subagent" | "editor";
 
 export interface Layer {
@@ -426,12 +430,13 @@ export function createTerminalLayer(opts: {
     }),
   );
 
-  // Native copy/paste over the PTY: ⌘C copies the current selection to the
-  // clipboard (falling through to xterm only when there's nothing selected, so
-  // Ctrl-C's SIGINT path is untouched); ⌘V pastes. Uses Tauri's clipboard plugin
-  // — WKWebView's navigator.clipboard is unreliable, leaving the system
-  // pasteboard untouched. Returning false stops xterm from also forwarding the
-  // keystroke to the shell.
+  // Native copy/paste over the PTY, cross-platform. On macOS the chord is ⌘; on Windows/Linux it's
+  // Ctrl (so Ctrl+V / Ctrl+Shift+V paste — the old ⌘-only gate meant Windows had no paste at all).
+  //   • PASTE: ⌘V (mac) / Ctrl+V or Ctrl+Shift+V (else).
+  //   • COPY:  ⌘C (mac) / Ctrl+Shift+C (else) — only when there IS a selection. Plain Ctrl+C is
+  //     never intercepted, so its SIGINT is always delivered.
+  // Uses Tauri's clipboard plugin — the webview's navigator.clipboard is unreliable, leaving the
+  // system pasteboard untouched. Returning false stops xterm from also forwarding the keystroke.
   // Returning false from attachCustomKeyEventHandler stops xterm from sending the
   // key, but it does NOT prevent the browser default — so the keystroke still
   // reaches xterm's hidden textarea and gets re-sent, corrupting our injected
@@ -463,12 +468,18 @@ export function createTerminalLayer(opts: {
       layer.pty?.write("\x1b\r");
       return handled(e);
     }
-    if (!e.metaKey) return true;
-    if (e.key === "c" && term.hasSelection()) {
+    // Copy/paste chord: ⌘ on macOS, Ctrl elsewhere.
+    const cpMod = IS_MAC ? e.metaKey : e.ctrlKey;
+    if (!cpMod) return true;
+    const key = e.key.toLowerCase();
+    // Copy only with an explicit chord AND a selection, so plain Ctrl+C stays SIGINT: ⌘C on mac,
+    // Ctrl+Shift+C elsewhere.
+    const copyChord = IS_MAC ? !e.ctrlKey : e.shiftKey;
+    if (key === "c" && copyChord && term.hasSelection()) {
       void writeText(term.getSelection());
       return handled(e);
     }
-    if (e.key === "v") {
+    if (key === "v") {
       void readText().then((text) => {
         const bracket = term.modes.bracketedPasteMode;
         if (text) {

@@ -85,4 +85,7 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
   遷移でURL自動追従＋URL正規化（bare host→https）。スクロール逆転を修正（ホイールdelta反転を撤廃）。
 - CDP ブラウザのメモリ表示（0.6.1）：Chrome の RAM をバー(.cdp-mem)に表示＋窓/合計メモリに計上。
 - Intel を毎リリースでビルド（0.6.1・テスト期間中の暫定）：ゲートを .0 限定から全クリーンタグに。
+- Windows 等の貼り付け修正（0.6.3）：コピペのキー処理が ⌘ 限定だったのを、Mac=⌘ / 他=Ctrl に対応
+  （Ctrl+V / Ctrl+Shift+V 貼り付け、Ctrl+Shift+C コピー、plain Ctrl+C は SIGINT 維持）。
+  シェルタブに**実シェル名**を表示（zsh/bash/cmd/pwsh、Windowsは cmd.exe）。
   → 以後はパッチ(0.6.x)で控えめに進められる。後で major-only に戻すには if を .0 条件に戻す。

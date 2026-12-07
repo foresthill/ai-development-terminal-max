@@ -627,9 +627,14 @@ export class App {
     }
     toast(t("toast.launchedAll", n));
   }
+  /// Basename of the active shell, shown as a shell tab's label so you can see what you're in
+  /// (zsh / bash / cmd / pwsh …). Handles both / and \ paths and strips a trailing .exe.
+  private shellName(): string {
+    return (this.shell.split(/[\\/]/).pop() || "shell").replace(/\.exe$/i, "") || "shell";
+  }
   private shellLayer(cwd: string | null): Layer {
     return createTerminalLayer({
-      title: "shell",
+      title: this.shellName(),
       shell: this.shell,
       args: this.shellArgs,
       cwd,
