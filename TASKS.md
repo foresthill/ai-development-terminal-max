@@ -17,8 +17,13 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
 
 ## 次にやる（Next）
 
-- [ ] **app.ts リファクタ（健全化）**：1800行超 → `agent-controller.ts` 抽出（挙動不変・要実機確認）。
-      ※ 挙動を変えない大きめ変更で、クラウドでは実行検証できない → 単独リリースで実機確認が安全。
+- app.ts リファクタ（健全化）を2段階で：
+  - [x] **段階1（0.6.2）**：純粋ロジックを `agent-cmd.ts` に抽出（buildCmd/agentLabel/agentBasename/
+        agentDetectNames/pickNewWindowCwd）＋**単体テスト17件追加**（resume/権限フラグ/検出名/新窓cwd）。
+        挙動不変、node で厚くテスト可能な部分を先に固めた。
+  - [ ] **段階2**：DOM/ライフサイクル（newAgent / addAgent* / shellLayer / setAgentCwd / closeLayerAt /
+        releaseAgent …）を `agent-controller.ts` へ機械的に移設（ProjectsCtx パターン）。node ではテスト
+        不可（xterm に DOM 要）→ tsc ＋ **実機スモークテスト**で担保。単独リリースで切り分け。
 - [x] **Intel Mac(x86_64) 対応（0.4.0〜・メジャー版のみ）**：`v*.*.0` タグ限定の独立ジョブ
       `release-macos-intel`（`needs: release`・他ビルドに無影響）。arm64 ランナーから x86_64 を
       クロスコンパイル、macosx64 CEF を provision、`_x64.dmg` ＋ darwin-x86_64 自動更新を同一

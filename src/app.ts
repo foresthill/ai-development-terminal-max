@@ -22,6 +22,7 @@ import {
 } from "./agent";
 import { Project } from "./project";
 import { elementColor, cycleElement, type Element, type Spin } from "./elements";
+import { buildCmd, agentLabel, agentDetectNames, pickNewWindowCwd } from "./agent-cmd";
 import { createEditorLayer } from "./editor";
 import { createCdpBrowserLayer } from "./browser-controller";
 import { pickFile, pickSavePath, readFile, writeFile } from "./files";
@@ -559,23 +560,6 @@ export class App {
 
   // --- agent command (per-agent, configurable) -----------------------------
 
-  /// Apply claude-specific flags only when the command is claude. `--continue`
-  /// (resume) is added only when `resume` is true — the caller passes false for a
-  /// directory with no prior conversation, so a fresh dir doesn't print the noisy
-  /// "No conversation found to continue". Permission mode is independent of resume.
-  private buildCmd(cmd: string, resume = true): string {
-    let base = cmd.trim() || "claude";
-    if (base.startsWith("claude")) {
-      // Don't add --continue if the command already resumes/continues (e.g. the orca
-      // "open in worktree" launch is `claude --resume <id>`): two resume flags conflict.
-      const alreadyResumes = /(^|\s)(--continue|-c|--resume|-r)(\s|$)/.test(base);
-      if (resume && !alreadyResumes) base += " --continue";
-      if (this.permMode === "auto") base += " --permission-mode auto";
-      else if (this.permMode === "bypass") base += " --dangerously-skip-permissions";
-    }
-    return base;
-  }
-
   /// Whether launching claude in `cwd` should resume (--continue): only for a claude
   /// command, and only when that directory already has a conversation on disk. Any
   /// error (or non-Tauri context) → false, i.e. start clean.
@@ -583,21 +567,16 @@ export class App {
     if (!cwd || !(cmd.trim() || "claude").startsWith("claude")) return false;
     return claudeHasHistory(cwd);
   }
-  /// Short label for a command's binary (e.g. "aider --model x" -> "aider").
-  private agentLabel(cmd: string): string {
-    const base = cmd.trim().split(/\s+/)[0] || "agent";
-    return base.split("/").pop() || base;
-  }
   private primaryLayer(cwd: string | null, cmd: string, autoRun = true, resume = true): Layer {
     // Interactive login shell (sources .zshrc → correct PATH), then type the
     // agent command — robust against "command not found" and leaves you at a
     // working shell when the agent exits.
     return createTerminalLayer({
-      title: this.agentLabel(cmd),
+      title: agentLabel(cmd),
       shell: this.shell,
       args: this.shellArgs,
       cwd,
-      autoRun: autoRun ? this.buildCmd(cmd, resume) : undefined,
+      autoRun: autoRun ? buildCmd(cmd, resume, this.permMode) : undefined,
       onOpenUrl: (url, mod) => this.openUrl(url, mod),
       onOpenPath: (raw, cwd, mode) => this.openPathLink(raw, cwd, mode),
     });
@@ -621,7 +600,7 @@ export class App {
     const layer = agent.layers.find((l) => l.kind === "terminal" && l.pty);
     if (!layer?.pty) return;
     const resume = await this.claudeResume(agent.cwd, agent.agentCmd);
-    layer.pty.write(this.buildCmd(agent.agentCmd, resume) + "\r");
+    layer.pty.write(buildCmd(agent.agentCmd, resume, this.permMode) + "\r");
     agent.running = true; // remember so a restore resumes this one
     this.remember(`▶ ${agent.agentCmd}`, agent);
     this.persist();
@@ -630,15 +609,10 @@ export class App {
   /// Agent CLI basenames to look for when detecting a running agent per tab (so the glow /
   /// smart ▶ work however the agent was started). Derived from the configured commands.
   private agentNames(): string[] {
-    const set = new Set<string>();
-    const add = (cmd: string) => {
-      const base = (cmd.trim().split(/\s+/)[0] || "").split("/").pop();
-      if (base) set.add(base.toLowerCase());
-    };
-    add(this.agentCmd);
-    for (const p of this.agentPresets) add(p.cmd);
-    for (const pr of this.projects) for (const a of pr.agents) add(a.agentCmd);
-    return [...set];
+    const cmds = [this.agentCmd];
+    for (const p of this.agentPresets) cmds.push(p.cmd);
+    for (const pr of this.projects) for (const a of pr.agents) cmds.push(a.agentCmd);
+    return agentDetectNames(cmds);
   }
 
   /// Launch every not-yet-running window in the active project, each with its
@@ -717,7 +691,7 @@ export class App {
   /// caret when there's a real choice (2+ presets) — with one preset the row is
   /// just ▶. The actual chooser is the popup opened on click (openAgentMenu).
   private fillAgentSelect(agent: Agent) {
-    agent.agentSel.title = `${t("tip.agentSel")} — ${this.agentLabel(agent.agentCmd)}`;
+    agent.agentSel.title = `${t("tip.agentSel")} — ${agentLabel(agent.agentCmd)}`;
     agent.agentSel.style.display = this.agentPresets.length >= 2 ? "" : "none";
   }
 
@@ -956,15 +930,14 @@ export class App {
   /// "focused" → the focused window's live dir (spawn from where you are), "fixed" →
   /// the configured path, else the repo root. Always falls back to the repo root/home.
   private newWindowCwd(p: Project): string {
-    if (this.newWindowAnchor === "fixed" && this.newWindowPath.trim()) {
-      return this.newWindowPath.trim();
-    }
-    if (this.newWindowAnchor === "focused") {
-      const f = this.agents[this.focused];
-      const dir = f?.liveCwd || f?.cwd;
-      if (dir) return dir;
-    }
-    return p.root || this.home;
+    const f = this.agents[this.focused];
+    return pickNewWindowCwd(
+      this.newWindowAnchor,
+      this.newWindowPath,
+      f?.liveCwd || f?.cwd,
+      p.root,
+      this.home,
+    );
   }
 
   /// Deliberately create a NEW git worktree (isolated branch feature/<ymd>-N) and open
