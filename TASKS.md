@@ -76,3 +76,5 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
 - CDP ブラウザの Chrome 起動フラグ追加（0.5.0）：--disable-background-networking 等で Chrome の
   自動更新/バックグラウンド通信を抑止 → 旧 macOS の「Chrome を更新できません」ダイアログと
   「App Management」プライバシー許可プロンプトを回避（Intel 実機で確認予定）。CDP は維持（検証済み）。
+- CDP ブラウザに最低限の操作（0.6.0）：戻る/進む/更新ボタン＋URLバー常駐（flex:0 0 auto）＋
+  遷移でURL自動追従＋URL正規化（bare host→https）。スクロール逆転を修正（ホイールdelta反転を撤廃）。

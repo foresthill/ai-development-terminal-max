@@ -208,9 +208,12 @@ export function createCdpBrowserLayer(url: string): Layer {
   const urlInput = document.createElement("input");
   urlInput.className = "cdp-url";
   urlInput.value = url;
+  const backBtn = mkBtn("‹", t("cdp.back"));
+  const fwdBtn = mkBtn("›", t("cdp.forward"));
+  const reloadBtn = mkBtn("⟳", t("cdp.reload"));
   const goBtn = mkBtn(t("cdp.go"));
   const axBtn = mkBtn(t("cdp.ax"), t("cdp.axTip"));
-  bar.append(dot, urlInput, goBtn, axBtn);
+  bar.append(dot, backBtn, fwdBtn, reloadBtn, urlInput, goBtn, axBtn);
 
   const canvas = document.createElement("canvas");
   canvas.className = "cdp-canvas";
@@ -278,7 +281,9 @@ export function createCdpBrowserLayer(url: string): Layer {
     if (!cdp) return;
     e.preventDefault();
     const { x, y } = toPage(e);
-    void cdp.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: -e.deltaX, deltaY: -e.deltaY });
+    // Forward the wheel delta AS-IS. macOS "natural scrolling" is already resolved into e.delta* by
+    // the OS, so negating here double-inverted it — that was the "scroll feels reversed" bug.
+    void cdp.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: e.deltaX, deltaY: e.deltaY });
   });
   canvas.addEventListener("keydown", (e) => {
     if (!cdp) return;
@@ -318,13 +323,30 @@ export function createCdpBrowserLayer(url: string): Layer {
     }
   });
 
+  // Accept a bare host ("example.com") by defaulting to https://; leave real schemes alone.
+  const normalizeUrl = (u: string): string => {
+    const s = u.trim();
+    if (!s) return "about:blank";
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s) || s.startsWith("about:")) return s;
+    return "https://" + s;
+  };
   const navigate = () => {
-    if (cdp) void cdp.send("Page.navigate", { url: urlInput.value });
+    if (cdp) void cdp.send("Page.navigate", { url: normalizeUrl(urlInput.value) });
   };
   goBtn.addEventListener("click", navigate);
   urlInput.addEventListener("keydown", (e) => {
     e.stopPropagation();
     if (e.key === "Enter") navigate();
+  });
+  // Minimal navigation controls: history back/forward (via the page's own history) + reload.
+  backBtn.addEventListener("click", () => {
+    if (cdp) void cdp.send("Runtime.evaluate", { expression: "history.back()" });
+  });
+  fwdBtn.addEventListener("click", () => {
+    if (cdp) void cdp.send("Runtime.evaluate", { expression: "history.forward()" });
+  });
+  reloadBtn.addEventListener("click", () => {
+    if (cdp) void cdp.send("Page.reload", {});
   });
 
   // Launch headless + attach + start the screencast.
@@ -348,6 +370,14 @@ export function createCdpBrowserLayer(url: string): Layer {
       await cdp.send("Page.enable");
       await cdp.send("DOM.enable");
       await cdp.send("Runtime.enable");
+      // Keep the URL bar in sync with the real page (redirects, link clicks, back/forward) — but
+      // never while the user is typing in it. Main frame only (no parentId).
+      cdp.on("Page.frameNavigated", (p) => {
+        const frame = p.frame as { url?: string; parentId?: string } | undefined;
+        if (frame && !frame.parentId && frame.url && document.activeElement !== urlInput) {
+          urlInput.value = frame.url;
+        }
+      });
       // Headless Chrome composites nothing until it has a viewport, so without this it emits no
       // screencast frames at all (the canvas stayed black). Proven against real Chrome in the
       // CDP spike. A fixed size is fine — the canvas scales to fit and input coords are rescaled.

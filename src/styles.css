@@ -2070,6 +2070,7 @@ body {
   padding: 4px 8px;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
+  flex: 0 0 auto; /* always-visible toolbar: never shrink/collapse under the canvas */
 }
 .cdp-dot {
   flex: 0 0 auto;
