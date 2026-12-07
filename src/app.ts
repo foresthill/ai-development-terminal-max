@@ -5,7 +5,6 @@ import {
   Agent,
   Layer,
   createAgent,
-  createTerminalLayer,
   createBrowserLayer,
   startLayer,
   fitLayer,
@@ -23,8 +22,7 @@ import {
 import { Project } from "./project";
 import { elementColor, cycleElement, type Element, type Spin } from "./elements";
 import { buildCmd, agentLabel, agentDetectNames, pickNewWindowCwd } from "./agent-cmd";
-import { createEditorLayer } from "./editor";
-import { createCdpBrowserLayer } from "./browser-controller";
+import { AgentController } from "./agent-controller";
 import { pickFile, pickSavePath, readFile, writeFile } from "./files";
 import { checkForUpdates } from "./updater";
 import { handleSubagentEvent, clearSubagentLayers } from "./subagent";
@@ -215,6 +213,18 @@ export class App {
     addAgentWithCwd: (project, cwd, focus) => this.addAgentWithCwd(project, cwd, focus),
   });
 
+  // Per-agent LAYER lifecycle (shell/primary factories, add/close/reset/release) → agent-controller.
+  // Accessors are lazy, so they read live App state (this.shell etc. is set in init()).
+  private agentCtrl = new AgentController({
+    shell: () => this.shell,
+    shellArgs: () => this.shellArgs,
+    permMode: () => this.permMode,
+    render: () => this.render(),
+    observe: (l) => this.observeLayer(l),
+    openUrl: (u, m) => this.openUrl(u, m),
+    openPathLink: (r, c, m) => void this.openPathLink(r, c, m),
+  });
+
   private grid: HTMLElement;
   private macroEl: HTMLElement;
   private stripEl: HTMLElement;
@@ -321,7 +331,7 @@ export class App {
       for (const a of p.agents) {
         const li = a.layers.findIndex((l) => l.pty?.id === id);
         if (li < 0) continue;
-        if (a.layers.length > 1) this.closeLayerAt(a, li);
+        if (a.layers.length > 1) this.agentCtrl.closeLayerAt(a, li);
         else this.closeAgent(a); // shell exited (user typed `exit`) → close, no confirm
         return;
       }
@@ -567,21 +577,6 @@ export class App {
     if (!cwd || !(cmd.trim() || "claude").startsWith("claude")) return false;
     return claudeHasHistory(cwd);
   }
-  private primaryLayer(cwd: string | null, cmd: string, autoRun = true, resume = true): Layer {
-    // Interactive login shell (sources .zshrc → correct PATH), then type the
-    // agent command — robust against "command not found" and leaves you at a
-    // working shell when the agent exits.
-    return createTerminalLayer({
-      title: agentLabel(cmd),
-      shell: this.shell,
-      args: this.shellArgs,
-      cwd,
-      autoRun: autoRun ? buildCmd(cmd, resume, this.permMode) : undefined,
-      onOpenUrl: (url, mod) => this.openUrl(url, mod),
-      onOpenPath: (raw, cwd, mode) => this.openPathLink(raw, cwd, mode),
-    });
-  }
-
   /// Launch the agent's command on demand (▶). Always targets the agent's PRIMARY
   /// terminal (the first terminal layer = layer 0), never whichever layer happens
   /// to be front — so pressing ▶ while a secondary shell layer is focused can't
@@ -627,22 +622,6 @@ export class App {
     }
     toast(t("toast.launchedAll", n));
   }
-  /// Basename of the active shell, shown as a shell tab's label so you can see what you're in
-  /// (zsh / bash / cmd / pwsh …). Handles both / and \ paths and strips a trailing .exe.
-  private shellName(): string {
-    return (this.shell.split(/[\\/]/).pop() || "shell").replace(/\.exe$/i, "") || "shell";
-  }
-  private shellLayer(cwd: string | null): Layer {
-    return createTerminalLayer({
-      title: this.shellName(),
-      shell: this.shell,
-      args: this.shellArgs,
-      cwd,
-      onOpenUrl: (url, mod) => this.openUrl(url, mod),
-      onOpenPath: (raw, cwd2, mode) => this.openPathLink(raw, cwd2, mode),
-    });
-  }
-
   /// Open a URL clicked in a terminal. Default target is the Settings choice
   /// (in-app browser layer, or the OS browser); holding ⌘/Ctrl while clicking
   /// opens the OTHER target. So with the default (in-app): plain click → in-app,
@@ -650,7 +629,7 @@ export class App {
   private openUrl(url: string, modifierHeld = false) {
     const external = modifierHeld ? !this.urlExternal : this.urlExternal;
     if (external) void openExternalUrl(url);
-    else this.addLayerTo(this.agents[this.focused], "browser", url);
+    else this.agentCtrl.addLayerTo(this.agents[this.focused], "browser", url);
   }
 
   /// Open a file path clicked in a terminal. Alt/Option-click opens it in the built-in
@@ -663,7 +642,7 @@ export class App {
     else if (!p.startsWith("/")) p = (cwd ?? this.home).replace(/\/$/, "") + "/" + p.replace(/^\.\//, "");
     try {
       if (mode === "edit") {
-        this.addEditorLayer(this.agents[this.focused], p);
+        this.agentCtrl.addEditorLayer(this.agents[this.focused], p);
         toast(t("toast.editingPath", p));
       } else if (mode === "reveal") {
         await revealItemsInDir(p);
@@ -724,7 +703,7 @@ export class App {
     agent.running = true;
     this.fillAgentSelect(agent);
     const old = agent.layers[0];
-    const fresh = this.primaryLayer(agent.cwd, cmd);
+    const fresh = this.agentCtrl.primaryLayer(agent.cwd, cmd);
     disposeLayer(old);
     agent.layers[0] = fresh;
     agent.active = 0;
@@ -786,7 +765,7 @@ export class App {
     agent.memFreeEl.addEventListener("mousedown", (e) => e.stopPropagation());
     agent.memFreeEl.addEventListener("click", (e) => {
       e.stopPropagation();
-      void this.releaseAgent(agent);
+      void this.agentCtrl.releaseAgent(agent);
     });
     agent.pathEl.addEventListener("dblclick", (e) => e.stopPropagation()); // don't zoom
     agent.pathEl.addEventListener("keydown", (e) => {
@@ -892,7 +871,7 @@ export class App {
     // conversation — a fresh dir starts clean (no "No conversation found"). A launchCmd
     // carries its own resume (--resume <id>), so buildCmd must not add --continue.
     const resume = launchCmd ? false : autoRun ? await this.claudeResume(cwd, agent.agentCmd) : true;
-    const layer = this.primaryLayer(cwd, agent.agentCmd, autoRun, resume);
+    const layer = this.agentCtrl.primaryLayer(cwd, agent.agentCmd, autoRun, resume);
     agent.layers.push(layer);
     this.observeLayer(layer);
     if (focus) {
@@ -1068,7 +1047,7 @@ export class App {
       active.pty.write(`cd ${q}\r`);
       active.cwd = path;
     } else {
-      const sh = this.shellLayer(path);
+      const sh = this.agentCtrl.shellLayer(path);
       agent.layers.push(sh);
       agent.active = agent.layers.length - 1;
       agent.stackEl.appendChild(sh.el);
@@ -1076,80 +1055,6 @@ export class App {
     }
     this.render();
     this.refreshBranch(agent);
-  }
-
-  private addLayerTo(agent: Agent | undefined, kind: "terminal" | "browser" | "editor", url?: string) {
-    if (!agent) return;
-    if (kind === "editor") return void this.addEditorLayer(agent);
-    const layer =
-      kind === "browser"
-        ? createBrowserLayer(url ?? "http://localhost:3000", (u) => void openExternalUrl(u))
-        : this.shellLayer(agent.liveCwd || agent.cwd); // new shell opens where you are (after cd)
-    agent.layers.push(layer);
-    agent.active = agent.layers.length - 1;
-    agent.stackEl.appendChild(layer.el);
-    if (kind === "terminal") this.observeLayer(layer);
-    this.render();
-  }
-
-  /// Add an editor layer. With an explicit `path` (e.g. Alt-click on a terminal path) the
-  /// file opens straight away; without one it starts an UNTITLED buffer (no picker) — use
-  /// the toolbar's Open to load a file and Save to write it. A fast, in-app alternative to
-  /// launching a heavyweight external editor.
-  private addEditorLayer(agent: Agent | undefined, path?: string) {
-    if (!agent) return;
-    // Start the Open/Save pickers where the shell actually is (after a `cd`), falling back
-    // to the agent's set dir — so opening a file lands "here", not the original folder.
-    const startDir = agent.liveCwd || agent.cwd || undefined;
-    const layer = createEditorLayer(path ?? null, startDir);
-    agent.layers.push(layer);
-    agent.active = agent.layers.length - 1;
-    agent.stackEl.appendChild(layer.el);
-    this.render();
-    layer.editorView?.focus();
-  }
-
-  /// Add a CDP browser layer (方式A/C1, Alt+Shift+B): launches the user's own Chrome for
-  /// a URL in its own window and shows an in-app control/inspector panel wired over CDP.
-  /// Heavy logic lives in browser-controller.ts; this is just the layer-lifecycle wiring.
-  private addCdpBrowserLayer(agent: Agent | undefined) {
-    if (!agent) return;
-    const layer = createCdpBrowserLayer("https://example.com");
-    agent.layers.push(layer);
-    agent.active = agent.layers.length - 1;
-    agent.stackEl.appendChild(layer.el);
-    this.render();
-  }
-
-  private closeLayerAt(agent: Agent | undefined, li: number) {
-    if (!agent || agent.layers.length <= 1) return;
-    const [removed] = agent.layers.splice(li, 1);
-    disposeLayer(removed);
-    agent.active = Math.min(agent.active, agent.layers.length - 1);
-    this.render();
-  }
-
-  /// Reset the front terminal layer: kill its PTY and spawn a fresh shell in the
-  /// same cwd, in place. The recovery hatch for a stuck/blank terminal — a
-  /// full-screen app (vim) that didn't repaint, or a prompt looping on a cursor
-  /// report. Resetting the primary layer drops it to an idle shell (running =
-  /// false), so ▶ / Alt+R re-launches the agent (claude resumes via --continue).
-  private resetFrontTerminal(agent: Agent | undefined) {
-    if (!agent) return;
-    const li = agent.active;
-    const old = agent.layers[li];
-    if (!old || old.kind !== "terminal") {
-      toast(t("toast.resetNonTerm"), "error");
-      return;
-    }
-    const fresh = this.shellLayer(agent.liveCwd || agent.cwd); // reset where you are (after cd)
-    disposeLayer(old);
-    agent.layers[li] = fresh;
-    agent.stackEl.appendChild(fresh.el);
-    if (li === 0) agent.running = false; // primary → idle shell; ▶ / Alt+R relaunches
-    this.observeLayer(fresh);
-    this.render();
-    toast(t("toast.reset"));
   }
 
   /// Remove the agent and its window immediately, no prompt. Used when the shell
@@ -1185,59 +1090,6 @@ export class App {
     });
     if (!ok) return;
     this.closeAgent(agent);
-  }
-
-  /// Free this window's RAM WITHOUT closing it: reset every terminal tab to a fresh idle shell in
-  /// the same cwd. disposeLayer kills each PTY's whole process GROUP, so the claude (node) running
-  /// in it — the heavy part (GBs) — is actually released, while the window, its tabs and their
-  /// locations stay put. ▶ / Alt+R brings the agent back (claude resumes via --continue). This is
-  /// the "手動メモリ解放" affordance for when RAM is heavy but you don't want to lose the window.
-  private async releaseAgent(agent: Agent | undefined) {
-    if (!agent) return;
-    const ok = await confirmModal({
-      title: t("confirm.release.title"),
-      body: t("confirm.release.body", agent.title),
-      confirm: t("confirm.release.ok"),
-      danger: true,
-    });
-    if (!ok) return;
-    let freed = 0;
-    const removed = new Set<Layer>();
-    agent.layers.forEach((l, i) => {
-      if (l.kind === "terminal" && l.pty) {
-        const fresh = this.shellLayer(l.liveCwd || agent.liveCwd || agent.cwd); // keep each tab's cwd
-        disposeLayer(l); // kills the PTY process GROUP → frees claude + its children
-        agent.layers[i] = fresh;
-        agent.stackEl.appendChild(fresh.el);
-        this.observeLayer(fresh);
-        freed++;
-      } else if (l.kind === "browser" && l.cdpPid != null) {
-        // CDP browser tab = a headless Chrome (hundreds of MB). disposeLayer's cleanup() kills it;
-        // drop the tab (reopen with ⌥⇧B). Plain iframe browsers hold no process, so leave them.
-        disposeLayer(l);
-        removed.add(l);
-        freed++;
-      }
-    });
-    if (removed.size) {
-      agent.layers = agent.layers.filter((l) => !removed.has(l));
-      if (agent.active >= agent.layers.length) agent.active = Math.max(0, agent.layers.length - 1);
-    }
-    if (!freed) {
-      toast(t("toast.releaseNone"));
-      return;
-    }
-    agent.running = false; // idle shells now; ▶ relaunches (claude --continue)
-    for (const l of agent.layers) {
-      l.working = false;
-      l.agentName = null;
-      l.busyUntil = 0;
-      l.tabEl?.classList.remove("ltab-working", "ltab-agent");
-    }
-    agent.cardEl.classList.remove("working", "waiting");
-    agent.cardEl.style.removeProperty("--neon-spin-dur");
-    this.render();
-    toast(t("toast.released", agent.title));
   }
 
   private observeLayer(layer: Layer) {
@@ -1463,7 +1315,7 @@ export class App {
     openFilesPanel({
       cwd: a?.liveCwd || a?.cwd || this.home,
       home: this.home,
-      openInEditor: (path) => this.addEditorLayer(this.agents[this.focused], path),
+      openInEditor: (path) => this.agentCtrl.addEditorLayer(this.agents[this.focused], path),
     });
   }
 
@@ -1522,18 +1374,18 @@ export class App {
       KeyK: () => this.cycleDepth(-1),
       ArrowUp: () => this.cycleDepth(-1),
       KeyZ: () => this.toggleZoom(),
-      KeyN: () => this.addLayerTo(this.agents[this.focused], "terminal"),
+      KeyN: () => this.agentCtrl.addLayerTo(this.agents[this.focused], "terminal"),
       KeyB: () =>
         e.shiftKey
-          ? this.addCdpBrowserLayer(this.agents[this.focused])
-          : this.addLayerTo(this.agents[this.focused], "browser"),
-      KeyE: () => this.addLayerTo(this.agents[this.focused], "editor"),
+          ? this.agentCtrl.addCdpBrowserLayer(this.agents[this.focused])
+          : this.agentCtrl.addLayerTo(this.agents[this.focused], "browser"),
+      KeyE: () => this.agentCtrl.addLayerTo(this.agents[this.focused], "editor"),
       KeyU: () => void checkForUpdates({ silent: false }), // manual "check for updates"
       KeyG: () => this.openMemoryDialog(), // project memory (personal unconscious)
       KeyC: () => this.openCommandDialog(), // Claude Code command palette
       KeyS: () => this.openSkillsDialog(), // Claude Code skills browser
       KeyO: () => this.openFilesDialog(), // in-app file browser → open in editor
-      KeyW: () => this.closeLayerAt(this.agents[this.focused], this.agents[this.focused]?.active ?? 0),
+      KeyW: () => this.agentCtrl.closeLayerAt(this.agents[this.focused], this.agents[this.focused]?.active ?? 0),
       KeyX: () => this.closeAgentObj(this.agents[this.focused]),
       KeyP: () => this.switchProject(1),
       KeyM: () => this.toggleMacro(),
@@ -1626,15 +1478,15 @@ export class App {
       },
       addLayer: (agent, kind, ai) => {
         this.focused = ai;
-        this.addLayerTo(agent, kind);
+        this.agentCtrl.addLayerTo(agent, kind);
       },
       closeLayer: (agent, li, ai) => {
         this.focused = ai;
-        this.closeLayerAt(agent, li);
+        this.agentCtrl.closeLayerAt(agent, li);
       },
       resetLayer: (agent, ai) => {
         this.focused = ai;
-        this.resetFrontTerminal(agent);
+        this.agentCtrl.resetFrontTerminal(agent);
       },
       afterRender: () => {
         this.scheduleFit();
@@ -1730,8 +1582,8 @@ export class App {
       // Resume the agent command on restore only when it was running AND the
       // user opted into auto-resume; otherwise the window comes up as an idle
       // shell and the ▶ button (or Alt+R) starts it on demand.
-      primaryLayer: (cwd, cmd, autoRun) => this.primaryLayer(cwd, cmd, autoRun && this.autoResume),
-      shellLayer: (cwd) => this.shellLayer(cwd),
+      primaryLayer: (cwd, cmd, autoRun) => this.agentCtrl.primaryLayer(cwd, cmd, autoRun && this.autoResume),
+      shellLayer: (cwd) => this.agentCtrl.shellLayer(cwd),
       createBrowserLayer,
       observeLayer: (l) => this.observeLayer(l),
       fillAgentSelect: (a) => this.fillAgentSelect(a),

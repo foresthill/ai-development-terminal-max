@@ -21,9 +21,19 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
   - [x] **段階1（0.6.2）**：純粋ロジックを `agent-cmd.ts` に抽出（buildCmd/agentLabel/agentBasename/
         agentDetectNames/pickNewWindowCwd）＋**単体テスト17件追加**（resume/権限フラグ/検出名/新窓cwd）。
         挙動不変、node で厚くテスト可能な部分を先に固めた。
-  - [ ] **段階2**：DOM/ライフサイクル（newAgent / addAgent* / shellLayer / setAgentCwd / closeLayerAt /
-        releaseAgent …）を `agent-controller.ts` へ機械的に移設（ProjectsCtx パターン）。node ではテスト
-        不可（xterm に DOM 要）→ tsc ＋ **実機スモークテスト**で担保。単独リリースで切り分け。
+  - [x] **段階2（0.6.4）**：レイヤーのライフサイクル（shell/primary ファクトリ・addLayerTo・
+        addEditorLayer・addCdpBrowserLayer・closeLayerAt・resetFrontTerminal・releaseAgent）を
+        `agent-controller.ts` へ機械的に移設（7要素の ctx）。app.ts 1908→1738行（−170）。挙動不変・
+        tsc ＋ grep で配線検証。newAgent（巨大な配線ハブ）と observeLayer は app に残置。要実機スモーク。
+        - 残り（任意・将来）：newAgent と add-agent 系（addAgentWithCwd/fill/worktree）も移すと更に縮む。
+
+## 新規要望（段階2のあとで・順次）
+
+- [ ] **ファイルを関連付けで開く**：端末のパスをクリック →OS標準アプリ（html=ブラウザ等）／内蔵エディタ。
+      現状 ⌘/Ctrl+クリック=OS標準、Alt+クリック=内蔵エディタ、⌘+Shift+クリック=親フォルダ表示。
+      txt/md/html が実際に開けるか実機確認＋「html を開くコマンド/導線」を分かりやすく（ボタン or ヘルプ追記）。
+- [ ] **Windows で cd してもアドレスバーが追随しない**：cwd 検出（sys.rs）が Unix 前提（/proc・lsof）で
+      Windows 未対応の可能性大。Windows のプロセス cwd 取得を実装（sysinfo の process.cwd() か OS API）。
 - [x] **Intel Mac(x86_64) 対応（0.4.0〜・メジャー版のみ）**：`v*.*.0` タグ限定の独立ジョブ
       `release-macos-intel`（`needs: release`・他ビルドに無影響）。arm64 ランナーから x86_64 を
       クロスコンパイル、macosx64 CEF を provision、`_x64.dmg` ＋ darwin-x86_64 自動更新を同一
@@ -88,4 +98,5 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
 - Windows 等の貼り付け修正（0.6.3）：コピペのキー処理が ⌘ 限定だったのを、Mac=⌘ / 他=Ctrl に対応
   （Ctrl+V / Ctrl+Shift+V 貼り付け、Ctrl+Shift+C コピー、plain Ctrl+C は SIGINT 維持）。
   シェルタブに**実シェル名**を表示（zsh/bash/cmd/pwsh、Windowsは cmd.exe）。
+- app.ts リファクタ 段階1（0.6.2・agent-cmd.ts＋17テスト）／段階2（0.6.4・agent-controller.ts, −170行）。
   → 以後はパッチ(0.6.x)で控えめに進められる。後で major-only に戻すには if を .0 条件に戻す。
