@@ -263,6 +263,7 @@ export interface SettingsValues {
   elements: boolean;
   labsColorCycle: boolean;
   labsSpinSpeed: boolean;
+  labsGitSpin: boolean;
 }
 
 function parsePresets(text: string): { label: string; cmd: string }[] {
@@ -362,6 +363,9 @@ export function openSettings(
       <div class="set-field set-span"><label class="set-check"><input type="checkbox" id="set-labs-spin">
         <span>${t("set.labsSpinSpeed")}</span></label>
         <div class="set-hint">${t("set.labsSpinSpeedHint")}</div></div>
+      <div class="set-field set-span"><label class="set-check"><input type="checkbox" id="set-labs-gitspin">
+        <span>${t("set.labsGitSpin")}</span></label>
+        <div class="set-hint">${t("set.labsGitSpinHint")}</div></div>
       <div class="set-section set-span">${t("set.updateSection")}</div>
       <div class="set-field set-span"><div class="set-row"><span>${t("set.version")}</span>
         <b id="set-ver">…</b>
@@ -393,6 +397,7 @@ export function openSettings(
     const custom = box.querySelector<HTMLTextAreaElement>("#set-custom")!;
     const labsCycle = box.querySelector<HTMLInputElement>("#set-labs-cycle")!;
     const labsSpin = box.querySelector<HTMLInputElement>("#set-labs-spin")!;
+    const labsGitSpin = box.querySelector<HTMLInputElement>("#set-labs-gitspin")!;
     const presetsEl = box.querySelector<HTMLElement>("#set-presets")!;
     langSel.value = cur.lang;
     themeSel.value = cur.theme;
@@ -406,6 +411,7 @@ export function openSettings(
     elemSel.value = cur.elements ? "on" : "off";
     labsCycle.checked = cur.labsColorCycle;
     labsSpin.checked = cur.labsSpinSpeed;
+    labsGitSpin.checked = cur.labsGitSpin;
     newWinSel.value = cur.newWindowAnchor;
     newWinPath.value = cur.newWindowPath;
     custom.value = cur.customDeny;
@@ -464,6 +470,7 @@ export function openSettings(
         elements: elemSel.value === "on",
         labsColorCycle: labsCycle.checked,
         labsSpinSpeed: labsSpin.checked,
+        labsGitSpin: labsGitSpin.checked,
       });
     });
     back.addEventListener("click", (e) => {

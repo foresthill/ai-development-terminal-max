@@ -129,6 +129,9 @@ const en: Record<string, string> = {
     "Each window's tint slowly flows through the five elements — generating (相生) when its ring spins 発散 (cw), overcoming (相剋) when 収斂 (ccw).",
   "set.labsSpinSpeed": "Spin speed ∝ CPU",
   "set.labsSpinSpeedHint": "The neon ring whirls faster the busier the window is.",
+  "set.labsGitSpin": "Git churn → spin direction",
+  "set.labsGitSpinHint":
+    "A window's ring spins 発散 (cw) when its git changes add more than they remove, 収斂 (ccw) when they remove more — the code's growth/consolidation as a cue.",
   "tip.title": "double-click to rename",
   "tip.closeAgent": "close this agent (Alt+X)",
   "tip.runAgent": "run the agent here (resumes via --continue)",
@@ -493,6 +496,9 @@ const ja: Record<string, string> = {
     "各窓の色が五行をゆっくり巡ります。リングが 発散（時計回り）なら相生、収斂（反時計回り）なら相剋の順で流れます。",
   "set.labsSpinSpeed": "回転速度 ∝ CPU",
   "set.labsSpinSpeedHint": "窓が忙しいほどネオンのリングが速く回ります。",
+  "set.labsGitSpin": "git増減 → 回転の向き",
+  "set.labsGitSpinHint":
+    "git の変更が「追加 > 削除」の窓は 発散（時計回り）、「削除 > 追加」の窓は 収斂（反時計回り）に回ります。コードの成長／収斂の目印。",
   "tip.title": "ダブルクリックで名前変更",
   "tip.closeAgent": "このエージェントを閉じる（Alt+X）",
   "tip.runAgent": "ここでエージェントを起動（--continueで再開）",

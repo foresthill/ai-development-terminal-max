@@ -58,6 +58,7 @@ pub fn run() {
             git::git_clone,
             git::create_worktree,
             git::write_aidt_settings,
+            git::git_churn,
             sys::agent_stats,
             sys::alt_screen_broken,
             sys::platform_os,

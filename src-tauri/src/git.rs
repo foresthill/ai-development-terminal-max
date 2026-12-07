@@ -46,6 +46,39 @@ pub fn git_root(dir: String) -> String {
     run_git(&["-C", &dir, "rev-parse", "--show-toplevel"]).unwrap_or_default()
 }
 
+/// Added/removed line counts for a worktree — the signal behind the Labs "git churn → spin
+/// direction" feature. Sums the working tree vs HEAD (staged + unstaged) AND the last commit, so
+/// there's signal both mid-edit and just after a commit. More added than removed ⇒ 発散/創造
+/// (growing), more removed ⇒ 収斂/安定 (consolidating). Zeroes = no git / no change (caller then
+/// leaves the spin as-is). Never errors on a non-repo: unparsed ranges just contribute nothing.
+#[derive(serde::Serialize)]
+pub struct Churn {
+    pub added: u64,
+    pub removed: u64,
+}
+
+#[tauri::command]
+pub fn git_churn(dir: String) -> Churn {
+    let mut added = 0u64;
+    let mut removed = 0u64;
+    // "HEAD" = working tree vs HEAD; "HEAD~1..HEAD" = the most recent commit.
+    for range in ["HEAD", "HEAD~1..HEAD"] {
+        if let Ok(out) = run_git(&["-C", &dir, "diff", "--numstat", range]) {
+            for line in out.lines() {
+                let mut it = line.split('\t');
+                // --numstat: "<added>\t<removed>\t<path>"; binary files show "-" for both.
+                if let Some(n) = it.next().and_then(|s| s.trim().parse::<u64>().ok()) {
+                    added += n;
+                }
+                if let Some(n) = it.next().and_then(|s| s.trim().parse::<u64>().ok()) {
+                    removed += n;
+                }
+            }
+        }
+    }
+    Churn { added, removed }
+}
+
 /// Clone `url` into ~/aidt-workspaces/<repo> and return the local path.
 #[tauri::command]
 pub fn git_clone(url: String) -> Result<String, String> {

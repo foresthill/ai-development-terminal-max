@@ -21,14 +21,14 @@ import {
   cycleRecomposite,
 } from "./agent";
 import { Project } from "./project";
-import { elementColor, cycleElement, type Element } from "./elements";
+import { elementColor, cycleElement, type Element, type Spin } from "./elements";
 import { createEditorLayer } from "./editor";
 import { createCdpBrowserLayer } from "./browser-controller";
 import { pickFile, pickSavePath, readFile, writeFile } from "./files";
 import { checkForUpdates } from "./updater";
 import { handleSubagentEvent, clearSubagentLayers } from "./subagent";
 import { defaultShell, shellLoginArgs, homeDir, agentStats } from "./pty";
-import { createWorktree, writeAidtSettings, currentBranch, gitRoot } from "./git";
+import { createWorktree, writeAidtSettings, currentBranch, gitRoot, gitChurn } from "./git";
 import { claudeHasHistory, type MergedSession } from "./claude-sessions";
 import { listen } from "@tauri-apps/api/event";
 import { openPath, revealItemsInDir, openUrl as openExternalUrl } from "@tauri-apps/plugin-opener";
@@ -91,6 +91,12 @@ const spinDurFromCpu = (cpu: number): string => {
 // transition — that would need @property on --neon-color, which breaks its var(..,accent) fallback.
 const CYCLE_STEP_MS = 9000;
 const CYCLE_TICK_MS = 200;
+
+// Labs — git churn → spin direction. Checked on a slow timer (git exec per worktree is not free).
+// A window needs at least CHURN_DEADBAND changed lines before it flips, so a near-clean repo
+// doesn't jitter. More added than removed ⇒ 発散/創造 (cw); more removed ⇒ 収斂/安定 (ccw).
+const GITSPIN_TICK_MS = 20000;
+const CHURN_DEADBAND = 6;
 
 // Mix two #rrggbb colours (t in [0,1]) → #rrggbb, for the colour-cycle fade.
 const lerpHex = (a: string, b: string, t: number): string => {
@@ -183,8 +189,10 @@ export class App {
   // Labs (実験室): opt-in, non-essential "settings playground" features. Off by default.
   private labsColorCycle = false; // 相生/相剋 colour cycle: the window tint slowly flows through the 五行
   private labsSpinSpeed = false; // neon ring spin speed ∝ CPU (work intensity)
+  private labsGitSpin = false; // infer spin direction from git churn (発散 when growing, 収斂 when shrinking)
   private cycleStart = performance.now(); // t0 for the colour cycle phase
   private cycleTimer: number | undefined; // interval that re-tints while the cycle is on
+  private gitSpinTimer: number | undefined; // slow interval that sets spin from git churn
   private memWarned = false; // one-shot latch for the "total memory is high" toast (re-arms on drop)
   private shell = "/bin/zsh";
   private shellArgs: string[] = ["-l"]; // login-shell args per platform (set in init)
@@ -286,6 +294,7 @@ export class App {
     await this.restore(); // start empty if nothing saved — the empty state guides setup
     this.render();
     this.syncCycleTimer(); // start the Labs colour-cycle ticker if it was persisted on
+    this.syncGitSpinTimer(); // start the Labs git-churn → spin ticker if it was persisted on
     window.setInterval(() => this.pollStats(), 2000);
     listen<Record<string, unknown>>("subagent", (e) => {
       if (this.subagentNest) handleSubagentEvent(e.payload, this.projects, () => this.render());
@@ -490,6 +499,39 @@ export class App {
     } else {
       this.render(); // revert to fixed element colours
     }
+  }
+
+  /// Start/stop the git-churn → spin-direction ticker to match the Labs toggle; runs once at once.
+  private syncGitSpinTimer(): void {
+    clearInterval(this.gitSpinTimer);
+    this.gitSpinTimer = undefined;
+    if (this.labsGitSpin) {
+      void this.applyGitSpin();
+      this.gitSpinTimer = window.setInterval(() => void this.applyGitSpin(), GITSPIN_TICK_MS);
+    }
+  }
+
+  /// For each window with a worktree, set the neon spin from its git churn: more lines added than
+  /// removed ⇒ 発散/創造 (cw), more removed ⇒ 収斂/安定 (ccw). Below the deadband (near-clean) the
+  /// spin is left as-is. data-spin drives the ring direction AND the colour-cycle flow, so no full
+  /// re-render is needed. Best-effort: a non-repo window just reports {0,0} and is skipped.
+  private async applyGitSpin(): Promise<void> {
+    for (const p of this.projects)
+      for (const a of p.agents) {
+        const dir = a.liveCwd || a.cwd;
+        if (!dir) continue;
+        try {
+          const c = await gitChurn(dir);
+          if (c.added + c.removed < CHURN_DEADBAND) continue; // no signal → keep spin
+          const want: Spin = c.added >= c.removed ? "cw" : "ccw";
+          if (a.spin !== want) {
+            a.spin = want;
+            a.cardEl.dataset.spin = want;
+          }
+        } catch {
+          /* git unavailable for this window — skip */
+        }
+      }
   }
 
   private get curProject(): Project | undefined {
@@ -1249,6 +1291,7 @@ export class App {
       elements: this.elementsOn,
       labsColorCycle: this.labsColorCycle,
       labsSpinSpeed: this.labsSpinSpeed,
+      labsGitSpin: this.labsGitSpin,
     }, () => void checkForUpdates({ silent: false }));
     if (!res) return;
     if (res.lang !== getLang()) setLang(res.lang); // re-applies static labels
@@ -1266,7 +1309,9 @@ export class App {
     this.elementsOn = res.elements;
     this.labsColorCycle = res.labsColorCycle;
     this.labsSpinSpeed = res.labsSpinSpeed;
+    this.labsGitSpin = res.labsGitSpin;
     this.syncCycleTimer(); // start/stop the colour-cycle ticker to match the toggle
+    this.syncGitSpinTimer(); // start/stop the git-churn → spin ticker to match the toggle
     if (!this.labsSpinSpeed)
       for (const p of this.projects) for (const a of p.agents) a.cardEl.style.removeProperty("--neon-spin-dur");
     this.agentPresets = res.agentPresets.length ? res.agentPresets : [...DEFAULT_AGENT_PRESETS];
@@ -1628,6 +1673,7 @@ export class App {
       elements: this.elementsOn,
       labsColorCycle: this.labsColorCycle,
       labsSpinSpeed: this.labsSpinSpeed,
+      labsGitSpin: this.labsGitSpin,
     });
   }
 
@@ -1681,6 +1727,7 @@ export class App {
     this.elementsOn = snap.elements ?? true; // default on (the app's identity)
     this.labsColorCycle = snap.labsColorCycle ?? false; // Labs: off by default
     this.labsSpinSpeed = snap.labsSpinSpeed ?? false;
+    this.labsGitSpin = snap.labsGitSpin ?? false;
     if (snap.presets) this.presets = new Set(snap.presets);
     if (snap.agentPresets?.length) this.agentPresets = snap.agentPresets;
 

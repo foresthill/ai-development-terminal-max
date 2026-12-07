@@ -124,6 +124,7 @@ export interface WorkspaceSnap {
   elements?: boolean; // 五行 window colouring + neon tint (default on); off = plain accent
   labsColorCycle?: boolean; // Labs: 相生/相剋 colour cycle (default off)
   labsSpinSpeed?: boolean; // Labs: neon ring spin speed ∝ CPU (default off)
+  labsGitSpin?: boolean; // Labs: git churn → spin direction (default off)
   projects: ProjectSnap[];
 }
 
@@ -145,6 +146,7 @@ export interface Settings {
   elements: boolean;
   labsColorCycle: boolean;
   labsSpinSpeed: boolean;
+  labsGitSpin: boolean;
 }
 
 export function buildSnapshot(projects: Project[], s: Settings): WorkspaceSnap {
@@ -166,6 +168,7 @@ export function buildSnapshot(projects: Project[], s: Settings): WorkspaceSnap {
     elements: s.elements,
     labsColorCycle: s.labsColorCycle,
     labsSpinSpeed: s.labsSpinSpeed,
+    labsGitSpin: s.labsGitSpin,
     projects: projects.map((p) => ({
       name: p.name,
       root: p.root,
