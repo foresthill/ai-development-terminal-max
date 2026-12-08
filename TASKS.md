@@ -32,9 +32,12 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
 - [ ] **シェル選択（cmd/PowerShell/zsh/bash/任意）**：現状 OS 既定固定（Windows=cmd.exe／他=$SHELL）。
       設定に「シェル」項目を追加し shellLayer/primaryLayer が使う shell を上書き可能に（orca 的）。
       既定は現行、プリセット選択＋自由入力。永続化。Windows は powershell.exe/pwsh.exe も選べると良い。
-- [ ] **vi/全画面TUI が使えない（実機・要症状切り分け）**：macOS は CEF(Chromium) 移行済みで本来描画OKの
-      はず（lib.rs で Cef 使用、pty.rs は liveness 対策済み）。実機症状（固まる/即終了/not found、nano可否、
-      :q で抜けられるか、バージョン）で WKWebView既知パターンか CEF別要因か判定して対応。
+- [ ] **vi がハングする（実機 macOS/Intel・0.6.x CEF）**：切り分け済み＝①固まる（入力不可・:q効かず）、
+      nano はOK、claude の TUI は描画OK。→ CEF の全画面描画は生きており、vim は**起動クエリ待ちでハング**。
+      最有力仮説：`terminal-guards.ts` が `ESC[?6n`(DECXCPR) を常時 swallow（WKWebView 時代のループ対策）→
+      CEF ではループが起きず vim が返信待ちで停止、かも。Alt+D→vi→Alt+Shift+D のトレースで確証後、
+      ガードを条件付き（ループ検出時のみ swallow 等）に。当て推量で外すとループ再発リスク。
+      回避策：⟳ リセット／編集は内蔵エディタ（Alt+クリック, ＋エディタ）。
 
 - [ ] **ファイルを関連付けで開く**：端末のパスをクリック →OS標準アプリ（html=ブラウザ等）／内蔵エディタ。
       現状 ⌘/Ctrl+クリック=OS標準、Alt+クリック=内蔵エディタ、⌘+Shift+クリック=親フォルダ表示。
