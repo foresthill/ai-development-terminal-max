@@ -409,7 +409,17 @@ export function createTerminalLayer(opts: {
   // hitting WebKit's ~16-context limit with many agents. So stay on DOM; the real fix
   // is swallowing the alt-screen switch (terminal-guards.ts) so TUIs paint on the
   // normal buffer. See docs/2026-07-15-vim-debugging-journey.md.
-  const USE_WEBGL = false;
+  // Opt-in via Settings (localStorage "aidt-webgl"), read at terminal creation. On CEF/Chromium the
+  // DOM renderer's in-place <span> updates aren't being presented (vim freezes after the first
+  // frame though the DOM is populated), whereas a WebGL canvas is re-pushed to the compositor every
+  // frame and presents reliably — so WebGL is the experimental lever for the vim-freeze on CEF.
+  // Default DOM (WebGL was flaky on the old WKWebView/WebKitGTK stacks; viable on CEF/WebView2).
+  let USE_WEBGL = false;
+  try {
+    USE_WEBGL = localStorage.getItem("aidt-webgl") === "1";
+  } catch {
+    /* storage blocked — keep DOM */
+  }
   if (USE_WEBGL) {
     try {
       const gl = new WebglAddon();

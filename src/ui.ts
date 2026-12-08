@@ -369,6 +369,9 @@ export function openSettings(
       <div class="set-field set-span"><label class="set-check"><input type="checkbox" id="set-altscreen-compat">
         <span>${t("set.altCompat")}</span></label>
         <div class="set-hint">${t("set.altCompatHint")}</div></div>
+      <div class="set-field set-span"><label class="set-check"><input type="checkbox" id="set-webgl">
+        <span>${t("set.webgl")}</span></label>
+        <div class="set-hint">${t("set.webglHint")}</div></div>
       <div class="set-section set-span">${t("set.updateSection")}</div>
       <div class="set-field set-span"><div class="set-row"><span>${t("set.version")}</span>
         <b id="set-ver">…</b>
@@ -416,6 +419,22 @@ export function openSettings(
         /* storage blocked */
       }
       toast(t("set.altCompatToast"));
+    });
+    // Terminal renderer: DOM (default) vs WebGL. Read at terminal creation (agent.ts), so applies to
+    // newly created / ⟳-reset terminals. localStorage-backed like the alt-screen toggle.
+    const webgl = box.querySelector<HTMLInputElement>("#set-webgl")!;
+    try {
+      webgl.checked = localStorage.getItem("aidt-webgl") === "1";
+    } catch {
+      /* storage blocked */
+    }
+    webgl.addEventListener("change", () => {
+      try {
+        localStorage.setItem("aidt-webgl", webgl.checked ? "1" : "0");
+      } catch {
+        /* storage blocked */
+      }
+      toast(t("set.webglToast"));
     });
     const presetsEl = box.querySelector<HTMLElement>("#set-presets")!;
     langSel.value = cur.lang;

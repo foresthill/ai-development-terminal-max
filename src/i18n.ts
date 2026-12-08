@@ -136,6 +136,10 @@ const en: Record<string, string> = {
   "set.altCompatHint":
     "If vim/less/htop stay frozen (the screen doesn't paint though the app is running), turn this on: TUIs render on the normal scrolling buffer instead of the alternate screen, which some webviews fail to composite. Restart the app to apply.",
   "set.altCompatToast": "Saved — restart the app to apply the TUI compatibility change",
+  "set.webgl": "Terminal renderer: WebGL (GPU) — experimental",
+  "set.webglHint":
+    "If full-screen apps (vim) show the first frame but then never repaint on CEF/Chromium, try this: the WebGL canvas is pushed to the compositor every frame and presents reliably, unlike the DOM renderer's in-place updates. Applies to newly created or ⟳-reset terminals (or restart).",
+  "set.webglToast": "Saved — open a new terminal or ⟳-reset to apply the renderer change",
   "tip.title": "double-click to rename",
   "tip.closeAgent": "close this agent (Alt+X)",
   "tip.runAgent": "run the agent here (resumes via --continue)",
@@ -511,6 +515,10 @@ const ja: Record<string, string> = {
   "set.altCompatHint":
     "vim/less/htop が固まって見える（動いているのに画面が描画されない）ときにON。TUIを alt-screen ではなく通常のスクロールバッファで描画します（一部 webview が alt-screen を合成できない回避策）。適用にはアプリの再起動が必要。",
   "set.altCompatToast": "保存しました — 反映にはアプリの再起動が必要です",
+  "set.webgl": "端末レンダラ：WebGL (GPU) — 実験",
+  "set.webglHint":
+    "CEF/Chromium で全画面アプリ（vim）が初回だけ出てその後再描画されないとき用。WebGL は canvas を毎フレーム compositor に push するので確実に表示されます（DOM のその場更新と違い）。新規作成／⟳リセットした端末に反映（または再起動）。",
+  "set.webglToast": "保存しました — 新しい端末を開くか ⟳ リセットで反映されます",
   "tip.title": "ダブルクリックで名前変更",
   "tip.closeAgent": "このエージェントを閉じる（Alt+X）",
   "tip.runAgent": "ここでエージェントを起動（--continueで再開）",

@@ -39,9 +39,15 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
       → **疑義：この実機ビルドで CEF(Chromium) が実際に効いていない可能性**（本来 CEF で直る症状が出ている）。
       要確認：.app/Contents/Frameworks に `Chromium Embedded Framework.framework` があるか（無ければ
       WKWebView 動作＝ビルド構成の修正が必要・macOS 実機要）。
-  - [x] 回避策トグル（0.6.6）：設定「全画面TUI互換モード（要再起動）」＝alt-screen を swallow して TUI を
-        通常バッファ描画（localStorage `aidt-altscreen-compat`、main.ts が起動時に読む）。ON→再起動→vi 検証。
-  - [ ] 本線：CEF が効いているかの確認後、効いていなければビルド構成修正（macOS 実機）。
+  - 確定事実：CEF は同梱・動作中（.app に Chromium Embedded Framework＋Helper(GPU/Renderer)）。
+    症状＝「初回フレームは出るが以降の全画面その場再描画が present されない／入力は通り :wq で保存される」。
+    `--disable-gpu-compositing` / `--disable-gpu` 起動でも変わらず（GPU合成が主因ではない）。
+    最小 CEF spike では vim 可→フル版の描画経路が差。
+  - [x] 回避策①（0.6.6）：全画面TUI互換モード（alt-screen→通常バッファ, localStorage `aidt-altscreen-compat`）。
+  - [x] 回避策②本命（0.6.7）：**端末レンダラ WebGL(GPU)** トグル（localStorage `aidt-webgl`, 端末作成時に読む）。
+        DOM の“その場更新”が present されない症状を、canvas 毎フレーム push で回避。CEF で未検証の筋。
+  - [ ] どちらかで vi が出れば恒久化。ダメなら本線（CEF の DOM 再描画を invalidate させる経路調査 or
+        内蔵エディタ運用に確定）。
 
 - [ ] **ファイルを関連付けで開く**：端末のパスをクリック →OS標準アプリ（html=ブラウザ等）／内蔵エディタ。
       現状 ⌘/Ctrl+クリック=OS標準、Alt+クリック=内蔵エディタ、⌘+Shift+クリック=親フォルダ表示。
