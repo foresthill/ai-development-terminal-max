@@ -23,6 +23,7 @@ import { Project } from "./project";
 import { elementColor, cycleElement, type Element, type Spin } from "./elements";
 import { buildCmd, agentLabel, agentDetectNames, pickNewWindowCwd } from "./agent-cmd";
 import { AgentController } from "./agent-controller";
+import { winCwdFromPrompt } from "./terminal-cwd";
 import { pickFile, pickSavePath, readFile, writeFile } from "./files";
 import { checkForUpdates } from "./updater";
 import { handleSubagentEvent, clearSubagentLayers } from "./subagent";
@@ -77,6 +78,10 @@ const ymd = () => {
 
 const fmtMem = (bytes: number): string =>
   bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)}G` : `${Math.round(bytes / 1e6)}M`;
+
+// Windows has no readable process cwd (sysinfo gives none, no lsof), so the address bar / branch
+// fall back to parsing the shell prompt. Gate that on the platform.
+const IS_WIN = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
 
 // Labs — neon ring spin duration from CPU%: busier → faster (shorter). Clamped so an idle ring
 // still drifts and a pegged one doesn't blur. 0% → ~1.8s (the default), ~120% → ~0.6s.
@@ -381,6 +386,14 @@ export class App {
         // Per-tab live cwd (after `cd`). DISPLAY/PERSIST source for this tab; we never
         // touch the layer's spawn `cwd` here. Only record a non-empty sample.
         if (s.cwd) x.layer.liveCwd = s.cwd;
+        else if (IS_WIN && x.layer.kind === "terminal" && x.layer.term) {
+          // Windows: no process cwd available — read it back from the shell prompt (default
+          // cmd.exe "<path>>" / PowerShell "PS <path>>"), so the bar/branch still follow a `cd`.
+          const buf = x.layer.term.buffer.active;
+          const line = buf.getLine(buf.baseY + buf.cursorY)?.translateToString(true) ?? "";
+          const cwd = winCwdFromPrompt(line);
+          if (cwd) x.layer.liveCwd = cwd;
+        }
         x.layer.procs = s.procs; // >1 ⇒ a command is running in this tab (used by setAgentCwd)
         x.layer.agentName = s.agent || null; // detected agent CLI in this tab (typed or ▶)
         // Relabel the tab live to the detected agent (shell running claude → "claude"), so a
@@ -459,13 +472,27 @@ export class App {
         // Address bar + drift follow the ACTIVE (primary) tab — where you're looking. DISPLAY
         // ONLY; we never touch agent.cwd here, and assign .value directly (no 'change' event),
         // so this can't respawn the agent. Skip while the user is editing the field.
-        const ps = statOf.get(primary);
-        if (ps?.cwd) {
-          a.liveCwd = ps.cwd;
-          if (document.activeElement !== a.pathEl) fitPathTail(a.pathEl, ps.cwd);
-          const drift = !!a.cwd && ps.cwd !== a.cwd;
+        // The window's live location = its primary tab's cwd (from the process on mac/linux, or the
+        // Windows prompt parse above — both land on primary.liveCwd).
+        const cwd = primary.liveCwd;
+        if (cwd) {
+          a.liveCwd = cwd;
+          if (document.activeElement !== a.pathEl) fitPathTail(a.pathEl, cwd);
+          const drift = !!a.cwd && cwd !== a.cwd;
           a.pathEl.classList.toggle("drift", drift);
           a.pathEl.title = drift ? t("agent.setDir", a.cwd!) : "";
+          // Branch follows the live cwd: when the window actually moves into a different directory
+          // (cd into another repo / worktree), re-read its git branch so the badge isn't stale.
+          // Only re-query when the directory changed (branchDir memo), not every poll.
+          if (cwd !== a.branchDir) {
+            a.branchDir = cwd;
+            void currentBranch(cwd).then((b) => {
+              if (b !== a.branch) {
+                a.branch = b;
+                this.render();
+              }
+            });
+          }
         }
       }
       // Running total across every live agent (all projects). CPU% is summed

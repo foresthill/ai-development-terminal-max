@@ -32,8 +32,12 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
 - [ ] **ファイルを関連付けで開く**：端末のパスをクリック →OS標準アプリ（html=ブラウザ等）／内蔵エディタ。
       現状 ⌘/Ctrl+クリック=OS標準、Alt+クリック=内蔵エディタ、⌘+Shift+クリック=親フォルダ表示。
       txt/md/html が実際に開けるか実機確認＋「html を開くコマンド/導線」を分かりやすく（ボタン or ヘルプ追記）。
-- [ ] **Windows で cd してもアドレスバーが追随しない**：cwd 検出（sys.rs）が Unix 前提（/proc・lsof）で
-      Windows 未対応の可能性大。Windows のプロセス cwd 取得を実装（sysinfo の process.cwd() か OS API）。
+- [x] **Windows で cd 追随（0.6.5）**：Windows はプロセス cwd を読めない（sysinfo 無し・lsof 無し）ため、
+      **シェルのプロンプトから cwd を復元**（既定 cmd.exe `<path>>` / PowerShell `PS <path>>`）。
+      `terminal-cwd.ts`（純粋・単体テスト5件）。既定プロンプトのみ対応＝カスタム PROMPT は追随しない
+      （将来 OSC7 対応で堅牢化可）。
+- [x] **ブランチがライブ cwd に追随（0.6.5）**：窓が別リポ/worktree に `cd` したら、badge の git ブランチを
+      その場所で再取得（branchDir メモで変化時のみ）。Mac/Linux は即、Windows は上記 cwd 復元の上で有効。
 - [x] **Intel Mac(x86_64) 対応（0.4.0〜・メジャー版のみ）**：`v*.*.0` タグ限定の独立ジョブ
       `release-macos-intel`（`needs: release`・他ビルドに無影響）。arm64 ランナーから x86_64 を
       クロスコンパイル、macosx64 CEF を provision、`_x64.dmg` ＋ darwin-x86_64 自動更新を同一

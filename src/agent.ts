@@ -62,6 +62,7 @@ export interface Agent {
    *  never the spawn/persist source. `cwd` above stays the user-set working dir. */
   liveCwd: string | null;
   branch: string; // git branch of cwd (worktree/repo), shown as a badge
+  branchDir?: string; // the dir `branch` was last read for — so the badge follows a live `cd`
   cpu: number; // last sampled CPU% of the agent's process subtree
   workingUntil?: number; // perf-clock time until which the "working" neon ring stays lit
   agentCmd: string; // the CLI agent this window runs (e.g. "claude", "aider")
