@@ -16,10 +16,22 @@ async function boot() {
   // Stop any stray top-level navigation from blowing away the SPA (and every live
   // terminal) — see nav-guard.ts. Install before the UI so it covers the first click.
   installNavGuard();
+  // "全画面TUI互換モード": a user opt-in (Settings) that forces TUIs onto the normal/scrolling
+  // buffer by swallowing the alt-screen switch. For a webview that doesn't composite full-screen
+  // in-place redraws (vim appears frozen though the DOM is populated) but DOES paint scrolling
+  // output — the workaround of last resort. Stored in its own key so it's read here, before any
+  // terminal is created, and survives independent of the workspace snapshot. Needs a restart to
+  // take effect (terminals read the flag at creation).
+  let compat = false;
   try {
-    setDisableAltScreen(await invoke<boolean>("alt_screen_broken"));
+    compat = localStorage.getItem("aidt-altscreen-compat") === "1";
   } catch {
-    /* non-Tauri context (e.g. web preview) — keep alt-screen enabled */
+    /* storage blocked — default off */
+  }
+  try {
+    setDisableAltScreen(compat || (await invoke<boolean>("alt_screen_broken")));
+  } catch {
+    setDisableAltScreen(compat); // non-Tauri context (e.g. web preview)
   }
   // Mark the OS so CSS can enable the translucent (vibrancy) window background only
   // on macOS — on Windows/Linux the body stays opaque so a transparent window never

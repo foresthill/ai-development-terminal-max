@@ -132,6 +132,10 @@ const en: Record<string, string> = {
   "set.labsGitSpin": "Git churn → spin direction",
   "set.labsGitSpinHint":
     "A window's ring spins 発散 (cw) when its git changes add more than they remove, 収斂 (ccw) when they remove more — the code's growth/consolidation as a cue.",
+  "set.altCompat": "Full-screen TUI compatibility mode (restart required)",
+  "set.altCompatHint":
+    "If vim/less/htop stay frozen (the screen doesn't paint though the app is running), turn this on: TUIs render on the normal scrolling buffer instead of the alternate screen, which some webviews fail to composite. Restart the app to apply.",
+  "set.altCompatToast": "Saved — restart the app to apply the TUI compatibility change",
   "tip.title": "double-click to rename",
   "tip.closeAgent": "close this agent (Alt+X)",
   "tip.runAgent": "run the agent here (resumes via --continue)",
@@ -503,6 +507,10 @@ const ja: Record<string, string> = {
   "set.labsGitSpin": "git増減 → 回転の向き",
   "set.labsGitSpinHint":
     "git の変更が「追加 > 削除」の窓は 発散（時計回り）、「削除 > 追加」の窓は 収斂（反時計回り）に回ります。コードの成長／収斂の目印。",
+  "set.altCompat": "全画面TUI互換モード（要再起動）",
+  "set.altCompatHint":
+    "vim/less/htop が固まって見える（動いているのに画面が描画されない）ときにON。TUIを alt-screen ではなく通常のスクロールバッファで描画します（一部 webview が alt-screen を合成できない回避策）。適用にはアプリの再起動が必要。",
+  "set.altCompatToast": "保存しました — 反映にはアプリの再起動が必要です",
   "tip.title": "ダブルクリックで名前変更",
   "tip.closeAgent": "このエージェントを閉じる（Alt+X）",
   "tip.runAgent": "ここでエージェントを起動（--continueで再開）",

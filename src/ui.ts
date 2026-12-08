@@ -366,6 +366,9 @@ export function openSettings(
       <div class="set-field set-span"><label class="set-check"><input type="checkbox" id="set-labs-gitspin">
         <span>${t("set.labsGitSpin")}</span></label>
         <div class="set-hint">${t("set.labsGitSpinHint")}</div></div>
+      <div class="set-field set-span"><label class="set-check"><input type="checkbox" id="set-altscreen-compat">
+        <span>${t("set.altCompat")}</span></label>
+        <div class="set-hint">${t("set.altCompatHint")}</div></div>
       <div class="set-section set-span">${t("set.updateSection")}</div>
       <div class="set-field set-span"><div class="set-row"><span>${t("set.version")}</span>
         <b id="set-ver">…</b>
@@ -398,6 +401,22 @@ export function openSettings(
     const labsCycle = box.querySelector<HTMLInputElement>("#set-labs-cycle")!;
     const labsSpin = box.querySelector<HTMLInputElement>("#set-labs-spin")!;
     const labsGitSpin = box.querySelector<HTMLInputElement>("#set-labs-gitspin")!;
+    // 全画面TUI互換モード: a restart-required, localStorage-backed pref (read in main.ts before any
+    // terminal is created), so it's handled here directly rather than via SettingsValues.
+    const altCompat = box.querySelector<HTMLInputElement>("#set-altscreen-compat")!;
+    try {
+      altCompat.checked = localStorage.getItem("aidt-altscreen-compat") === "1";
+    } catch {
+      /* storage blocked */
+    }
+    altCompat.addEventListener("change", () => {
+      try {
+        localStorage.setItem("aidt-altscreen-compat", altCompat.checked ? "1" : "0");
+      } catch {
+        /* storage blocked */
+      }
+      toast(t("set.altCompatToast"));
+    });
     const presetsEl = box.querySelector<HTMLElement>("#set-presets")!;
     langSel.value = cur.lang;
     themeSel.value = cur.theme;

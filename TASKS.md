@@ -32,12 +32,16 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
 - [ ] **シェル選択（cmd/PowerShell/zsh/bash/任意）**：現状 OS 既定固定（Windows=cmd.exe／他=$SHELL）。
       設定に「シェル」項目を追加し shellLayer/primaryLayer が使う shell を上書き可能に（orca 的）。
       既定は現行、プリセット選択＋自由入力。永続化。Windows は powershell.exe/pwsh.exe も選べると良い。
-- [ ] **vi がハングする（実機 macOS/Intel・0.6.x CEF）**：切り分け済み＝①固まる（入力不可・:q効かず）、
-      nano はOK、claude の TUI は描画OK。→ CEF の全画面描画は生きており、vim は**起動クエリ待ちでハング**。
-      最有力仮説：`terminal-guards.ts` が `ESC[?6n`(DECXCPR) を常時 swallow（WKWebView 時代のループ対策）→
-      CEF ではループが起きず vim が返信待ちで停止、かも。Alt+D→vi→Alt+Shift+D のトレースで確証後、
-      ガードを条件付き（ループ検出時のみ swallow 等）に。当て推量で外すとループ再発リスク。
-      回避策：⟳ リセット／編集は内蔵エディタ（Alt+クリック, ＋エディタ）。
+- [ ] **vi が画面に出ない（実機 macOS/Intel・0.6.x）**：トレース確定
+      `vim-dump: buf alternate nonEmpty=23/23 | DOM rows=23 nonEmpty=23` ＝**DOM にフル描画済みなのに
+      合成されない**＝macOS 26 WKWebView compositor フリーズ(wry#1848)の指紋。入力/vim は生きている
+      （ハングではない）。レンダラは既に DOM（USE_WEBGL=false）。
+      → **疑義：この実機ビルドで CEF(Chromium) が実際に効いていない可能性**（本来 CEF で直る症状が出ている）。
+      要確認：.app/Contents/Frameworks に `Chromium Embedded Framework.framework` があるか（無ければ
+      WKWebView 動作＝ビルド構成の修正が必要・macOS 実機要）。
+  - [x] 回避策トグル（0.6.6）：設定「全画面TUI互換モード（要再起動）」＝alt-screen を swallow して TUI を
+        通常バッファ描画（localStorage `aidt-altscreen-compat`、main.ts が起動時に読む）。ON→再起動→vi 検証。
+  - [ ] 本線：CEF が効いているかの確認後、効いていなければビルド構成修正（macOS 実機）。
 
 - [ ] **ファイルを関連付けで開く**：端末のパスをクリック →OS標準アプリ（html=ブラウザ等）／内蔵エディタ。
       現状 ⌘/Ctrl+クリック=OS標準、Alt+クリック=内蔵エディタ、⌘+Shift+クリック=親フォルダ表示。
