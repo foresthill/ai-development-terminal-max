@@ -29,6 +29,13 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
 
 ## 新規要望（段階2のあとで・順次）
 
+- [ ] **シェル選択（cmd/PowerShell/zsh/bash/任意）**：現状 OS 既定固定（Windows=cmd.exe／他=$SHELL）。
+      設定に「シェル」項目を追加し shellLayer/primaryLayer が使う shell を上書き可能に（orca 的）。
+      既定は現行、プリセット選択＋自由入力。永続化。Windows は powershell.exe/pwsh.exe も選べると良い。
+- [ ] **vi/全画面TUI が使えない（実機・要症状切り分け）**：macOS は CEF(Chromium) 移行済みで本来描画OKの
+      はず（lib.rs で Cef 使用、pty.rs は liveness 対策済み）。実機症状（固まる/即終了/not found、nano可否、
+      :q で抜けられるか、バージョン）で WKWebView既知パターンか CEF別要因か判定して対応。
+
 - [ ] **ファイルを関連付けで開く**：端末のパスをクリック →OS標準アプリ（html=ブラウザ等）／内蔵エディタ。
       現状 ⌘/Ctrl+クリック=OS標準、Alt+クリック=内蔵エディタ、⌘+Shift+クリック=親フォルダ表示。
       txt/md/html が実際に開けるか実機確認＋「html を開くコマンド/導線」を分かりやすく（ボタン or ヘルプ追記）。
