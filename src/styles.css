@@ -1387,6 +1387,22 @@ body {
   color: #9ece6a;
   font-family: Menlo, monospace;
 }
+/* Shell badge in the path row (cmd / zsh / pwsh …) — a quiet, monospace chip at the head of the
+   row so you can always see which shell this window runs. */
+.agent-shell {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: var(--muted);
+  font-family: Menlo, monospace;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  line-height: 1.5;
+  text-transform: lowercase;
+}
+.agent-shell:empty {
+  display: none;
+}
 .agent-cpu {
   flex: 0 0 auto;
   font-size: 10px;

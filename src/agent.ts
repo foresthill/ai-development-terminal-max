@@ -81,6 +81,7 @@ export interface Agent {
   prioEl: HTMLButtonElement; // ● priority flag: click cycles none→low→mid→high
   elemEl: HTMLButtonElement; // 五行 chip (木火土金水): window identity colour; click opens the chooser
   branchEl: HTMLElement;
+  shellEl: HTMLElement; // shell badge (cmd / zsh / pwsh …) shown in the path row
   cpuEl: HTMLElement;
   memFreeEl: HTMLButtonElement; // ⏏ free this window's agent/PTY RAM without closing it
   agentSel: HTMLButtonElement; // ▾ caret: opens the CLI chooser (hidden when 1 preset)
@@ -1000,13 +1001,17 @@ export function createAgent(index: number): Agent {
 
   const pathRow = document.createElement("div");
   pathRow.className = "agent-path-row";
+  // Shell badge (cmd / zsh / pwsh / bash …): a persistent label of WHICH shell this window runs,
+  // set by app.ts from the active shell. Sits at the head of the path row like a prompt's "shell:".
+  const shellEl = document.createElement("span");
+  shellEl.className = "agent-shell";
+  shellEl.title = t("tip.shell");
   const pathEl = document.createElement("input");
   pathEl.className = "agent-path";
   pathEl.placeholder = t("agent.pathPlaceholder");
   pathEl.spellcheck = false;
-  // Path row: just the cwd + CPU/status now (the folder buttons moved to the title
-  // row, next to the agent name).
-  pathRow.append(pathEl, cpuEl, memFreeEl);
+  // Path row: shell badge + cwd + CPU/status (folder buttons are up in the title row).
+  pathRow.append(shellEl, pathEl, cpuEl, memFreeEl);
 
   // Z-axis layer tabs, sitting directly above the terminal.
   const tabsEl = document.createElement("div");
@@ -1045,6 +1050,7 @@ export function createAgent(index: number): Agent {
     prioEl,
     elemEl,
     branchEl,
+    shellEl,
     cpuEl,
     memFreeEl,
     agentSel,

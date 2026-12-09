@@ -745,6 +745,7 @@ export class App {
     const agent = createAgent(this.agentSeq++);
     agent.cwd = cwd;
     agent.agentCmd = this.agentCmd; // global default; per-agent override via the select
+    agent.shellEl.textContent = this.agentCtrl.shellName(); // which shell this window runs (cmd/zsh/…)
     fitPathTail(agent.pathEl, cwd ?? "");
     this.fillAgentSelect(agent);
     project.agents.push(agent);

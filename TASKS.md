@@ -29,9 +29,12 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
 
 ## 新規要望（段階2のあとで・順次）
 
+- [x] **シェル種別の表示（0.6.8）**：パス欄の先頭に常設バッジで現在のシェル名（cmd/zsh/pwsh/bash）を表示。
+      タブ名は claude 起動で上書きされ見えにくかったので、安定表示の場所を追加。
 - [ ] **シェル選択（cmd/PowerShell/zsh/bash/任意）**：現状 OS 既定固定（Windows=cmd.exe／他=$SHELL）。
       設定に「シェル」項目を追加し shellLayer/primaryLayer が使う shell を上書き可能に（orca 的）。
       既定は現行、プリセット選択＋自由入力。永続化。Windows は powershell.exe/pwsh.exe も選べると良い。
+      ※ 0.6.8 のシェルバッジをクリック→ここでピッカーを開く、が自然な導線。
 - [ ] **vi が画面に出ない（実機 macOS/Intel・0.6.x）**：トレース確定
       `vim-dump: buf alternate nonEmpty=23/23 | DOM rows=23 nonEmpty=23` ＝**DOM にフル描画済みなのに
       合成されない**＝macOS 26 WKWebView compositor フリーズ(wry#1848)の指紋。入力/vim は生きている
