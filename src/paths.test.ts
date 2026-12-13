@@ -40,6 +40,26 @@ describe("findPathSpans", () => {
     expect(q.start).toBe('edit "'.length);
   });
 
+  it("matches a parenthesised path with spaces (Claude Code tool shape)", () => {
+    // The real bug: `Update(~/Obsidian Vault/x.md)` used to truncate at the space.
+    const spans = findPathSpans("Update(~/Documents/Obsidian Vault/Daily/2026-12-11.md)");
+    expect(spans.map((s) => s.raw)).toContain("~/Documents/Obsidian Vault/Daily/2026-12-11.md");
+    // span excludes the surrounding parens
+    const q = spans.find((s) => s.raw.startsWith("~/Documents"))!;
+    expect(q.start).toBe("Update(".length);
+    // and the inline matcher must NOT also emit the truncated `~/Documents/Obsidian`
+    expect(spans.map((s) => s.raw)).not.toContain("~/Documents/Obsidian");
+  });
+
+  it("matches an absolute parenthesised path with spaces", () => {
+    expect(raws("Read(/Users/foo bar/notes.md)")).toContain("/Users/foo bar/notes.md");
+  });
+
+  it("does NOT treat prose in parens as a path", () => {
+    // rooted prefix must sit right after '(' — a word first means no match
+    expect(raws("(see the docs for details)")).toEqual([]);
+  });
+
   it("matches Japanese relative file paths", () => {
     expect(raws("成果物/_社内検討/メール_土井さん.md")).toEqual([
       "成果物/_社内検討/メール_土井さん.md",

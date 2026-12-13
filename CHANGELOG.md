@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.9] - 2026-12-13
+
+### Fixed
+- **Clickable paths with spaces inside parentheses.** Claude Code prints its tool
+  targets as `Update(~/Obsidian Vault/Daily/x.md)`; the path matcher fell back to the
+  inline rule and stopped at the first space, so clicking opened only
+  `~/Documents/Obsidian` → `couldn't open`. `paths.ts` now has a `PAREN_RE` that claims
+  a rooted path inside `(…)` (spaces allowed, like the quoted case), reserved ahead of
+  the inline matcher. +3 unit tests.
+
+### Changed
+- **Editor find & replace, surfaced and localised.** The built-in editor (CodeMirror 6)
+  already did find · replace · replace-all · regex, but it was easy to miss. The search
+  panel is now pinned to the top (`search({ top: true })`) so the replace row is visible,
+  its labels are Japanese under a Japanese locale (置換 / すべて置換 / 正規表現 …), and the
+  `⌕` toolbar button reads "find & replace / 検索・置換".
+
 ## [0.2.0] - 2026-11-12
 
 Minor bump consolidating the recent work (supersedes the unreleased 0.1.14).

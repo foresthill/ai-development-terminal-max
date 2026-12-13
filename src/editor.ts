@@ -12,7 +12,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import { EditorState, Compartment, type Extension } from "@codemirror/state";
 import { basicSetup } from "codemirror";
 import { undo, redo } from "@codemirror/commands";
-import { openSearchPanel } from "@codemirror/search";
+import { openSearchPanel, search } from "@codemirror/search";
 import { vim } from "@replit/codemirror-vim";
 import { javascript } from "@codemirror/lang-javascript";
 import { markdown } from "@codemirror/lang-markdown";
@@ -24,9 +24,41 @@ import { css } from "@codemirror/lang-css";
 import type { Layer } from "./agent";
 import { readFile, writeFile, pickFile, pickSavePath } from "./files";
 import { toast } from "./ui";
-import { t } from "./i18n";
+import { t, getLang } from "./i18n";
 
 const basename = (p: string | null | undefined) => (p ?? "").split("/").pop() || "";
+
+// Localise CodeMirror's built-in find/replace panel. The panel already does
+// find · replace · replace-all · regex · match-case out of the box — this just
+// renders its labels in Japanese so "置換 / すべて置換" are obvious (the panel is
+// the "一括置換" the user asked for). Keys are CodeMirror's own phrase strings.
+const SEARCH_PHRASES_JA: Record<string, string> = {
+  Find: "検索",
+  Replace: "置換",
+  next: "次へ",
+  previous: "前へ",
+  all: "すべて選択",
+  "match case": "大文字小文字を区別",
+  "by word": "単語単位",
+  regexp: "正規表現",
+  replace: "置換",
+  "replace all": "すべて置換",
+  close: "閉じる",
+  "current match": "現在の一致",
+  "replaced $ matches": "$ 件を置換しました",
+  "replaced match on line $": "$ 行目を置換しました",
+  "on line": "行",
+};
+
+/// The find/replace panel, localised and pinned to the top of the editor so the
+/// replace row is immediately visible. (basicSetup already adds the search keymap
+/// and highlightSelectionMatches; this only sets the panel position + phrases.)
+/// English is CodeMirror's default (no phrases).
+function searchExtensions(): Extension[] {
+  const exts: Extension[] = [search({ top: true })];
+  if (getLang() === "ja") exts.push(EditorState.phrases.of(SEARCH_PHRASES_JA));
+  return exts;
+}
 
 /// Manual language choices for the toolbar select. `auto` defers to langForPath (by
 /// extension); the rest force a mode for files whose extension doesn't say (or is wrong).
@@ -229,6 +261,7 @@ export function createEditorLayer(path: string | null, startDir?: string): Layer
         // lets the toolbar toggle it live without rebuilding the view.
         vimComp.of(getVimPref() ? vim() : []),
         basicSetup,
+        searchExtensions(),
         keymap.of([{ key: "Mod-s", preventDefault: true, run: () => (void doSave(), true) }]),
         markDirty,
         trackPos,
