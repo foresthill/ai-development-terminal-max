@@ -377,7 +377,12 @@ export function createTerminalLayer(opts: {
   term.loadAddon(fit);
   // vim compositing TEST BENCH: each render runs the active recomposite strategy
   // (Alt+Shift+V to cycle). No-op when strategy 0 / off. TEMP — see the bench above.
-  term.onRender(() => applyRecomposite(term, el));
+  term.onRender(() => {
+    applyRecomposite(term, el);
+    // Render-tick for the HUD (vim-debug): proves whether xterm keeps rendering while
+    // the screen looks frozen. Cheap integer bump on the layer element; read by the HUD.
+    el.dataset.rtick = String((+(el.dataset.rtick ?? "0") || 0) + 1);
+  });
   // term.open() is DEFERRED to startLayer (when the host is attached to the DOM
   // and has a real size). Opening here — while `el` is still detached / zero-size
   // — makes xterm's RenderService IntersectionObserver mark the screen "hidden"

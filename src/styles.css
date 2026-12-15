@@ -1836,6 +1836,54 @@ body {
   height: 100%;
 }
 
+/* ---- vim-freeze experiment: render HUD + flatten-compositing ---- */
+/* HUD readout (Settings → render HUD): engine · renderer · render-tick rate. Top-right
+   so it doesn't collide with the bottom-left input tracer. */
+.render-hud {
+  position: fixed;
+  right: 6px;
+  top: 6px;
+  z-index: 10000;
+  pointer-events: none;
+  white-space: pre;
+  font: 11px/1.4 Menlo, monospace;
+  color: #8ff0c0;
+  background: rgba(0, 0, 0, 0.86);
+  border: 1px solid #8ff0c055;
+  padding: 5px 8px;
+  border-radius: 5px;
+}
+/* Flatten the terminal's ancestor chain (Settings → flatten). Removes every compositing
+   promoter so Chromium paints the terminal with ordinary document painting — the test
+   for whether our layer/stack CSS is what stops vim's in-place redraws from presenting.
+   Debug/experimental: dropping the .layer clip can let a stacked-behind pane peek, which
+   is acceptable while diagnosing. */
+html.aidt-flat-term .stack,
+html.aidt-flat-term .layer,
+html.aidt-flat-term .layer.front,
+html.aidt-flat-term .layer-terminal,
+html.aidt-flat-term .term-host,
+html.aidt-flat-term .term-host .xterm,
+html.aidt-flat-term .xterm-viewport,
+html.aidt-flat-term .xterm-screen {
+  transform: none !important;
+  transition: none !important;
+  filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  will-change: auto !important;
+  contain: none !important;
+  content-visibility: visible !important;
+  perspective: none !important;
+  transform-style: flat !important;
+  backface-visibility: visible !important;
+}
+html.aidt-flat-term .layer,
+html.aidt-flat-term .layer-terminal {
+  overflow: visible !important;
+  border-radius: 0 !important;
+}
+
 /* ---- subagent layer (ephemeral nested card) ---- */
 .layer-subagent {
   display: flex;

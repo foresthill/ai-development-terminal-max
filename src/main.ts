@@ -7,12 +7,17 @@ import { setDisableAltScreen } from "./terminal-guards";
 import { installNavGuard } from "./nav-guard";
 import { initCanonicalStore } from "./memory";
 import { harvestSessions } from "./claude-sessions";
+import { initFlatTermFromStorage, initRenderHudFromStorage } from "./vim-debug";
 
 // Decide the macOS 26 alt-screen workaround BEFORE any terminal is created. The Rust
 // `alt_screen_broken` command returns true only on an affected host (macOS 26 release);
 // elsewhere full-screen TUIs keep the normal alt-screen. See terminal-guards.ts.
 async function boot() {
   applyStatic();
+  // vim-freeze experiment prefs (flatten compositing + render HUD): pure-DOM, read from
+  // localStorage. Apply flatten before the first terminal mounts so the root class is set.
+  initFlatTermFromStorage();
+  initRenderHudFromStorage();
   // Stop any stray top-level navigation from blowing away the SPA (and every live
   // terminal) — see nav-guard.ts. Install before the UI so it covers the first click.
   installNavGuard();

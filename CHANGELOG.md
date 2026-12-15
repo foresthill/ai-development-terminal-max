@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.10] - 2026-12-15
+
+Diagnostic build for the long-standing vim/full-screen-TUI freeze on macOS. Both
+earlier toggles (alt-screen compat 0.6.6, WebGL renderer 0.6.7) failed on-device —
+same symptom: vim's first frame shows, input works, but the screen never repaints.
+Since the minimal CEF spike runs vim fine and the full app doesn't, the suspect is
+our terminal's compositing CSS, not the engine. This build gathers data instead of
+guessing.
+
+### Added
+- **Render HUD** (Settings → 🧪 Labs → "Render HUD"). Corner readout of engine
+  (CEF/Chromium vs WKWebView — confirms which is actually running), active renderer
+  (DOM/WebGL), and the focused terminal's **render-tick rate**. While vim looks frozen:
+  tick climbing ⇒ renderer runs, pixels not presented (compositing); tick flat ⇒
+  rendering stopped (a pause). This decides the root cause.
+- **Flatten terminal compositing** (Settings → 🧪 Labs → "Flatten…"). Toggles a root
+  class that strips transforms/transitions/filters/clips/radius from the terminal's
+  whole ancestor chain so Chromium paints it uncomposited — the candidate fix if the
+  HUD shows "render runs, no present". Applies live to all terminals, no restart.
+
 ## [0.6.9] - 2026-12-13
 
 ### Fixed

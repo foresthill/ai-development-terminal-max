@@ -56,9 +56,21 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
     最小 CEF spike では vim 可→フル版の描画経路が差。
   - [x] 回避策①（0.6.6）：全画面TUI互換モード（alt-screen→通常バッファ, localStorage `aidt-altscreen-compat`）。
   - [x] 回避策②本命（0.6.7）：**端末レンダラ WebGL(GPU)** トグル（localStorage `aidt-webgl`, 端末作成時に読む）。
-        DOM の“その場更新”が present されない症状を、canvas 毎フレーム push で回避。CEF で未検証の筋。
-  - [ ] どちらかで vi が出れば恒久化。ダメなら本線（CEF の DOM 再描画を invalidate させる経路調査 or
-        内蔵エディタ運用に確定）。
+  - [x] **実機結果（0.6.9 時点）：①②どちらもダメ＝同じ事象（初回出る→以降固まる・入力は通る）**。
+        → WebGL(canvas 毎フレーム push)でも固まる＝「DOM その場更新が present されない」説だけでは説明不能。
+        → CEF は cfg コンパイル分岐（lib.rs）でランタイム WKWebView フォールバック無し＝**Mac は確実に CEF**。
+        → 残る唯一の差：**本体がターミナルを包む合成CSS（.layer の overflow:hidden+radius+filter遷移, .stack 文脈）**。
+          素のスパイクには無い。Chromium で「合成バッキング化した要素の子孫その場更新がレイヤー無効化しない」
+          不具合クラスと症状一致。
+  - [x] **診断ビルド（0.6.10）**：当てずっぽうを止めデータ取得へ。`vim-debug.ts`＋設定2トグル。
+        - **描画HUD**（engine/renderer/**描画tick率**）：固まり中に tick が増えれば(A)描画は走り present されない
+          ＝合成問題／増えなければ(B)描画停止＝pause（IntersectionObserver等）。根因をその場で二分。
+        - **ターミナル平面化**：root class `aidt-flat-term` で端末祖先鎖の transform/transition/filter/clip/radius
+          を全剥がし→非合成描画。(A)なら本命の修正候補。全端末に即時・再起動不要。
+  - [ ] **次アクション（実機）**：HUD ON で vi→tick が増える？ ＋ 平面化 ON で vi が出る？ を報告。
+        → tick増＆平面化で直る＝合成確定→最小の剥がしを macOS 既定化。tick増＆平面化ダメ＝合成以外
+        （xterm/presentパイプ）へ。tick止まる＝描画pause調査（RenderService._isPaused / IO）。
+        どうしても不可なら Mac の編集は内蔵エディタ運用に確定。
 
 - [ ] **ファイルを関連付けで開く**：端末のパスをクリック →OS標準アプリ（html=ブラウザ等）／内蔵エディタ。
       現状 ⌘/Ctrl+クリック=OS標準、Alt+クリック=内蔵エディタ、⌘+Shift+クリック=親フォルダ表示。

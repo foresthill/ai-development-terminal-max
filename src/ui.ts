@@ -1,6 +1,7 @@
 // Minimal modal + toast helpers (the Tauri webview's native prompt/alert are
 // unreliable). askText resolves to the entered string, or null on cancel.
 import { open } from "@tauri-apps/plugin-dialog";
+import { applyFlatTerm, setRenderHud } from "./vim-debug";
 
 /// Native folder picker. Returns the chosen absolute path, or null on cancel.
 export async function pickDirectory(defaultPath?: string): Promise<string | null> {
@@ -372,6 +373,12 @@ export function openSettings(
       <div class="set-field set-span"><label class="set-check"><input type="checkbox" id="set-webgl">
         <span>${t("set.webgl")}</span></label>
         <div class="set-hint">${t("set.webglHint")}</div></div>
+      <div class="set-field set-span"><label class="set-check"><input type="checkbox" id="set-flatterm">
+        <span>${t("set.flatTerm")}</span></label>
+        <div class="set-hint">${t("set.flatTermHint")}</div></div>
+      <div class="set-field set-span"><label class="set-check"><input type="checkbox" id="set-renderhud">
+        <span>${t("set.renderHud")}</span></label>
+        <div class="set-hint">${t("set.renderHudHint")}</div></div>
       <div class="set-section set-span">${t("set.updateSection")}</div>
       <div class="set-field set-span"><div class="set-row"><span>${t("set.version")}</span>
         <b id="set-ver">…</b>
@@ -435,6 +442,40 @@ export function openSettings(
         /* storage blocked */
       }
       toast(t("set.webglToast"));
+    });
+    // Flatten terminal compositing (vim-freeze experiment): toggles a root class LIVE —
+    // strips transforms/transitions/filters/clips from the terminal's ancestor chain so
+    // Chromium paints it with ordinary (uncomposited) document painting. No restart/reset.
+    const flatTerm = box.querySelector<HTMLInputElement>("#set-flatterm")!;
+    try {
+      flatTerm.checked = localStorage.getItem("aidt-flat-term") === "1";
+    } catch {
+      /* storage blocked */
+    }
+    flatTerm.addEventListener("change", () => {
+      try {
+        localStorage.setItem("aidt-flat-term", flatTerm.checked ? "1" : "0");
+      } catch {
+        /* storage blocked */
+      }
+      applyFlatTerm(flatTerm.checked);
+    });
+    // Render HUD: a corner readout of engine (CEF/WebKit) · renderer (DOM/WebGL) · the
+    // focused terminal's render-tick rate. Lets us tell "render runs, pixels stale"
+    // (tick climbs while frozen → compositing) from "render stopped" (tick flat → pause).
+    const renderHud = box.querySelector<HTMLInputElement>("#set-renderhud")!;
+    try {
+      renderHud.checked = localStorage.getItem("aidt-render-hud") === "1";
+    } catch {
+      /* storage blocked */
+    }
+    renderHud.addEventListener("change", () => {
+      try {
+        localStorage.setItem("aidt-render-hud", renderHud.checked ? "1" : "0");
+      } catch {
+        /* storage blocked */
+      }
+      setRenderHud(renderHud.checked);
     });
     const presetsEl = box.querySelector<HTMLElement>("#set-presets")!;
     langSel.value = cur.lang;

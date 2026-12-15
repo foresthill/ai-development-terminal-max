@@ -140,6 +140,12 @@ const en: Record<string, string> = {
   "set.webgl": "Terminal renderer: WebGL (GPU) — experimental",
   "set.webglHint":
     "If full-screen apps (vim) show the first frame but then never repaint on CEF/Chromium, try this: the WebGL canvas is pushed to the compositor every frame and presents reliably, unlike the DOM renderer's in-place updates. Applies to newly created or ⟳-reset terminals (or restart).",
+  "set.flatTerm": "Flatten terminal compositing — vim-freeze experiment",
+  "set.flatTermHint":
+    "Strips transforms/transitions/filters/clips from the terminal's container chain so Chromium paints it uncomposited. Tests whether our layer CSS is what stops vim's redraws from presenting. Applies live to all terminals (no restart).",
+  "set.renderHud": "Render HUD — engine · renderer · render tick",
+  "set.renderHudHint":
+    "Corner readout. While vim looks frozen: if the render tick keeps climbing, the renderer IS running and pixels just aren't presented (compositing); if it's flat, rendering stopped (a pause). Also confirms the engine is CEF/Chromium.",
   "set.webglToast": "Saved — open a new terminal or ⟳-reset to apply the renderer change",
   "tip.title": "double-click to rename",
   "tip.closeAgent": "close this agent (Alt+X)",
@@ -517,6 +523,12 @@ const ja: Record<string, string> = {
   "set.altCompatHint":
     "vim/less/htop が固まって見える（動いているのに画面が描画されない）ときにON。TUIを alt-screen ではなく通常のスクロールバッファで描画します（一部 webview が alt-screen を合成できない回避策）。適用にはアプリの再起動が必要。",
   "set.altCompatToast": "保存しました — 反映にはアプリの再起動が必要です",
+  "set.flatTerm": "ターミナル平面化 — vim固まる問題の実験",
+  "set.flatTermHint":
+    "端末を包むコンテナから transform/transition/filter/クリップを剥がし、Chromium に非合成で描かせます。レイヤーCSSが vim の再描画を画面に出さない原因かを切り分けます。再起動不要・全端末に即反映。",
+  "set.renderHud": "描画HUD — engine・renderer・描画tick",
+  "set.renderHudHint":
+    "隅に表示。vim が固まって見えるとき：描画tickが増え続けていれば描画は走っていてピクセルだけ出ていない（合成の問題）、増えなければ描画が止まっている（pause）。エンジンが CEF/Chromium かの確認にも。",
   "set.webgl": "端末レンダラ：WebGL (GPU) — 実験",
   "set.webglHint":
     "CEF/Chromium で全画面アプリ（vim）が初回だけ出てその後再描画されないとき用。WebGL は canvas を毎フレーム compositor に push するので確実に表示されます（DOM のその場更新と違い）。新規作成／⟳リセットした端末に反映（または再起動）。",
