@@ -37,6 +37,10 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
       いた。`search({top:true})` でパネルを上部固定、日本語ロケール時はパネル文言を日本語化
       （置換/すべて置換/正規表現…）、`⌕` ボタンのツールチップを「検索・置換」に。`editor.ts`。
       ※「一括処理」= パネルの「すべて置換」。将来：複数ファイル横断の一括置換は別途（files-panel 連携）。
+- [x] **＋/Alt+T は既定でプレーン窓（0.6.11）**：従来は「+」で毎回 `claude --continue --permission-mode auto`
+      を自動実行していた。既定を「素のシェル窓（同cwdの複製）」に変更（autoStart 既定 off）。起動は ▶/Alt+R、
+      自動起動したい人は設定「新規ウィンドウ→すぐに起動」で戻せる。保存済み設定は尊重（既存ワークスペースは
+      設定トグルで切替）。
 - [x] **シェル種別の表示（0.6.8）**：パス欄の先頭に常設バッジで現在のシェル名（cmd/zsh/pwsh/bash）を表示。
       タブ名は claude 起動で上書きされ見えにくかったので、安定表示の場所を追加。
 - [ ] **シェル選択（cmd/PowerShell/zsh/bash/任意）**：現状 OS 既定固定（Windows=cmd.exe／他=$SHELL）。
@@ -67,7 +71,13 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
           ＝合成問題／増えなければ(B)描画停止＝pause（IntersectionObserver等）。根因をその場で二分。
         - **ターミナル平面化**：root class `aidt-flat-term` で端末祖先鎖の transform/transition/filter/clip/radius
           を全剥がし→非合成描画。(A)なら本命の修正候補。全端末に即時・再起動不要。
-  - [ ] **次アクション（実機）**：HUD ON で vi→tick が増える？ ＋ 平面化 ON で vi が出る？ を報告。
+  - [x] **⏸ 本命修正を先行投入（0.6.11）**：xterm 6.0.0 実物で確認＝`refreshRows(){ if(_isPaused) return … }`、
+        `_isPaused` は IntersectionObserver の「非交差」で true。CEF の重なりレイアウトで端末を誤って
+        画面外判定→初回以降の再描画が全部捨てられる＝固まる、の筋。`xterm-visibility.ts`：
+        `IntersectionObserver` をラップし **`.xterm` 配下だけ常に可視と報告**→ xterm が pause しない。
+        `delete IO`（丸ごと消す→真っ白）とは別物・`.xterm`限定。単体テスト2件。tick が増える(▶)なら
+        合成問題で無害な no-op。
+  - [ ] **次アクション（実機）**：HUD ON で vi→tick が増える(▶)？止まる(⏸)？ を報告。⏸なら 0.6.11 で直るはず。
         → tick増＆平面化で直る＝合成確定→最小の剥がしを macOS 既定化。tick増＆平面化ダメ＝合成以外
         （xterm/presentパイプ）へ。tick止まる＝描画pause調査（RenderService._isPaused / IO）。
         どうしても不可なら Mac の編集は内蔵エディタ運用に確定。

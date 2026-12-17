@@ -8,6 +8,12 @@ import { installNavGuard } from "./nav-guard";
 import { initCanonicalStore } from "./memory";
 import { harvestSessions } from "./claude-sessions";
 import { initFlatTermFromStorage, initRenderHudFromStorage } from "./vim-debug";
+import { installAlwaysVisibleXterm } from "./xterm-visibility";
+
+// xterm render-pause fix: must run before ANY terminal/IntersectionObserver is created.
+// Keeps vim's in-place redraws from being dropped when the observer misreports an on-screen
+// terminal as off-screen (the macOS CEF "frozen after first frame" symptom). See the module.
+installAlwaysVisibleXterm();
 
 // Decide the macOS 26 alt-screen workaround BEFORE any terminal is created. The Rust
 // `alt_screen_broken` command returns true only on an affected host (macOS 26 release);

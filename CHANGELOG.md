@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.11] - 2026-12-17
+
+### Fixed
+- **vim render-pause fix (candidate root cause).** xterm's RenderService pauses ALL
+  rendering when an IntersectionObserver reports the terminal's screen element as not
+  intersecting the viewport (confirmed in @xterm/xterm 6.0.0: `refreshRows` early-returns
+  while `_isPaused`, set from `_handleIntersectionChange`). On macOS CEF, with the layers
+  stacked as overlapping absolutely-positioned panes, that observer can misreport an
+  on-screen terminal as off-screen, so every redraw after the first frame is dropped —
+  vim looks frozen though input still works. Now `IntersectionObserver` is wrapped so
+  elements inside `.xterm` always report visible; xterm never pauses. Scoped to `.xterm`,
+  so no other observer is affected. This is NOT the old dead-end of deleting the observer
+  (that blanked terminals) — it keeps it real and forces only xterm's entries to visible.
+  (If the render HUD shows the tick *climbing* while frozen, the cause is compositing
+  instead and this is a harmless no-op.)
+
+### Changed
+- **＋ / Alt+T opens a plain window by default.** The new-window button auto-launched
+  `claude --continue` on every add; the default is now an idle shell (a plain duplicate at
+  the same cwd) — press ▶ / Alt+R to launch the agent, or flip Settings → "New window" back
+  to "launch the agent right away". A saved preference still wins, so existing workspaces
+  keep their setting until toggled.
+
 ## [0.6.10] - 2026-12-15
 
 Diagnostic build for the long-standing vim/full-screen-TUI freeze on macOS. Both

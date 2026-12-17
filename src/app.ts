@@ -181,7 +181,7 @@ export class App {
   private customDeny = "";
   private urlExternal = false; // false ⇒ clicked URLs open in the in-app browser
   private autoResume = false; // false ⇒ restored agents come up idle (click ▶ to run)
-  private autoStart = true; // false ⇒ Alt+T opens an idle shell (click ▶ to launch the CLI)
+  private autoStart = false; // default: ＋/Alt+T opens a plain shell window (duplicate); ▶ / Alt+R launches the CLI. Toggle on in Settings to auto-launch.
   // Where ＋/Alt+T opens a new window: "focused" = the focused window's live dir (default,
   // so a new window spawns from where you are, not a clone of the top-left one), "root" =
   // repo root, "fixed" = newWindowPath. Configurable in Settings.
@@ -1595,7 +1595,7 @@ export class App {
     this.customDeny = snap.customDeny ?? "";
     this.urlExternal = !!snap.urlExternal;
     this.autoResume = !!snap.autoResume;
-    this.autoStart = snap.autoStart ?? true; // default on (preserve prior behavior)
+    this.autoStart = snap.autoStart ?? false; // default off: ＋/Alt+T opens a plain duplicate window (a saved preference still wins)
     this.newWindowAnchor = snap.newWindowAnchor ?? "focused";
     this.newWindowPath = snap.newWindowPath ?? "";
     this.elementsOn = snap.elements ?? true; // default on (the app's identity)
