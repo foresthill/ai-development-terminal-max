@@ -96,6 +96,12 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
       クロスコンパイル、macosx64 CEF を provision、`_x64.dmg` ＋ darwin-x86_64 自動更新を同一
       リリースにマージ。**初回(v0.4.0)は要観察**＝CEF x86_64 クロスビルドが未検証。失敗しても
       arm64/Win/Linux は公開される。緑にならなければ修正して再タグ。
+      - **現方針（2026-12-17 合意）：vim 決着までは Intel を毎リリース・ビルド**（旧Intel機でも各修正を
+        検証できるように）。ゲートは今 `!contains(ref_name,'-')`＝全リリース。**vim 決着後にマイナー
+        (`v*.*.0`)のみへ戻す**（`&& endsWith(github.ref_name,'.0')` を足す）。コスト削減はその時。
+      - **macOS ランナー枯渇（aarch64本命ジョブが runner未割当で t≈15分 cancelled）**は GitHub 側キャパ。
+        Intel 間引きでは直らない（本命は別ジョブ）。対処＝**キャンセル時に失敗ジョブを自動再実行**
+        （`gh api -X POST …/runs/{id}/rerun-failed-jobs`、この環境から可）。数回で割当される。
 
 ## あとで（Later）
 
