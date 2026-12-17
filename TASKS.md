@@ -77,8 +77,26 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
         `IntersectionObserver` をラップし **`.xterm` 配下だけ常に可視と報告**→ xterm が pause しない。
         `delete IO`（丸ごと消す→真っ白）とは別物・`.xterm`限定。単体テスト2件。tick が増える(▶)なら
         合成問題で無害な no-op。
-  - [ ] **次アクション（実機）**：HUD ON で vi→tick が増える(▶)？止まる(⏸)？ を報告。⏸なら 0.6.11 で直るはず。
-        → tick増＆平面化で直る＝合成確定→最小の剥がしを macOS 既定化。tick増＆平面化ダメ＝合成以外
+  - [x] **★ブレイクスルー（0.6.11 実機 HUD, 2026-12-17）：engine = `WKWebView 17`／render = `0/s ⏸`。**
+        ＝**この release ビルドは CEF ではなく WKWebView で動いている**（＝2ヶ月ずっと wry#1848 の上にいた）。
+        過去の「Mac は確実に CEF／CEF 同梱・動作中」は**誤り**（HUD が覆した）。描画は pause (⏸) で、
+        0.6.11 の IntersectionObserver 常時可視化修正も効いていない（WKWebView 上の別事象の可能性）。
+  - [x] **原因切り分け（source 精読, ビルド不可の Linux から）**：
+        - 配線は tauri-runtime-cef alpha.7 のドキュメント通り（`Builder::default().runtime(Cef::default())`
+          ＋ main.rs `#[cef_entry_point]`）。DynRuntime は渡した attrs で backend 選択（tauri-runtime
+          dynamic.rs 確認）＝本来 CEF を選ぶはず。
+        - **CEF バージョン一致**：`cef` クレート = `154.5.0+154.0.34` 要求、CI も 154.0.34 DL → ミスマッチ無し。
+        - フレームワークは同梱済（既出）。**なのに実行時 WKWebView** ＝ **release .app で CEF が起動できず
+          フォールバック**が最有力。スパイクは `tauri dev` 実証の疑い（CLAUDE.md「dev はバグを隠す」と符合）。
+          CEF ヘルパー .app（Renderer/GPU）の bundling/署名/パスが release で不完全 → CEF init 失敗 → WKWebView。
+  - [ ] **次アクション（macOS 実機・要人手／Linuxからビルド＆検証不可）**：
+        1. .app → パッケージ内容を表示 → Contents/Frameworks に **`* Helper (Renderer).app`/`(GPU).app`** が
+           あり署名されているか（フレームワークだけで Helper .app が無ければ CEF はヘルパーを起動できず落ちる）。
+        2. Console.app でアプリ名フィルタ → 起動時の CEF/Chromium エラー（`WebviewRuntimeNotInstalled` 等）。
+        3. 判明したら release の bundling/署名（tauri.conf.json / CI の codesign）を macOS 側で直す。
+        - **判断**：CEF の release 化は alpha Tauri3＋macOS 署名で、ここ（Linux）から修正・検証不可。
+          代替＝**Mac の編集は内蔵エディタ運用**（WKWebView でも確実に再描画）。vim-in-terminal は Win/Linux で可。
+  - [ ] （旧メモ）tick増＆平面化で直る＝合成確定。※但し上記で前提が WKWebView と判明したため優先度低。
         （xterm/presentパイプ）へ。tick止まる＝描画pause調査（RenderService._isPaused / IO）。
         どうしても不可なら Mac の編集は内蔵エディタ運用に確定。
 
