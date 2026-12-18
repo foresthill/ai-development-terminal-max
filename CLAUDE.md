@@ -128,10 +128,13 @@ because the bug was in the PTY layer all along. Note the HUD's `engine` label wa
 processes running) — trust process-level evidence over a UA string. Full journeys:
 `docs/2026-07-15-vim-debugging-journey.md`, `docs/2026-12-18-vim-freeze-RESOLVED-pty-eio.md`.
 
-**On the CEF migration:** it was NOT needed for this bug (the fix is engine-agnostic). It is
-currently in place (macOS uses `tauri-runtime-cef`; Windows/Linux use wry). Whether to keep
-CEF or revert to wry on macOS is a *separate* decision (bundle size, alpha stability) — do
-not entangle it with the vim fix, which stands on either engine.
+**On the CEF migration (REVERTED 0.6.13):** it was NOT needed for this bug (the fix is
+engine-agnostic), so macOS was reverted from `tauri-runtime-cef` back to `tauri-runtime-wry`
+(system webview) — **all platforms now use wry** — dropping ~170MB and the CEF/CMake/Chromium
+build complexity. The app stays on Tauri 3.0-alpha; only the runtime crate changed.
+`_aarch64.dmg` / `_x64.dmg` names and darwin updater keys are unchanged (auto-update intact).
+If a full-screen TUI ever froze again *only* on macoS/wry it would implicate the webview after
+all — but the PTY fix is engine-independent, so it should not.
 
 **Earlier input-side fix (still valid):** vim once died seconds after opening because the PTY
 reader treated *any* read error as exit → `pty-exit` → layer close → SIGHUP → vim died with

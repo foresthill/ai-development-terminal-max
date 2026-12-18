@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.13] - 2026-12-18
+
+### Changed
+- **Reverted macOS from the CEF (Chromium) runtime back to wry (system webview).** CEF was
+  adopted to fix the vim freeze, but that freeze was a PTY-reader bug (fixed in 0.6.12), not
+  a webview bug — the fix is engine-agnostic, so CEF is no longer needed. Dropping it makes
+  the macOS download **~170MB smaller** and removes the Tauri-3-alpha / CEF-build complexity
+  (no more CEF provisioning in CI, no CMake/Ninja, no bundled Chromium). `_aarch64.dmg` /
+  `_x64.dmg` asset names and the darwin updater keys are unchanged, so existing installs
+  auto-update normally. (If vim were to freeze again on wry it would mean a webview factor
+  after all — but the PTY fix is independent of the engine, so it should not.)
+
+### Docs
+- `docs/2026-12-18-vim-freeze-RESOLVED-pty-eio.md` now carries the full **hypothesis ledger**:
+  every theory chased over the ~2 months (alt-screen, compositor/wry#1848, DOM↔WebGL,
+  layer de-compositing, repaint nudges, the CEF migration), why each was believed, how it was
+  tested, why it had no effect, and the meta-analysis of why the misdiagnosis persisted.
+
 ## [0.6.12] - 2026-12-18
 
 ### Fixed
