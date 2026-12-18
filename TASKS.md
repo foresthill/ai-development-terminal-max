@@ -96,7 +96,23 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
         3. 判明したら release の bundling/署名（tauri.conf.json / CI の codesign）を macOS 側で直す。
         - **判断**：CEF の release 化は alpha Tauri3＋macOS 署名で、ここ（Linux）から修正・検証不可。
           代替＝**Mac の編集は内蔵エディタ運用**（WKWebView でも確実に再描画）。vim-in-terminal は Win/Linux で可。
-  - [ ] （旧メモ）tick増＆平面化で直る＝合成確定。※但し上記で前提が WKWebView と判明したため優先度低。
+  - [x] **★訂正＆確定（2026-12-17/18）：エンジンは実は CEF（アクティビティモニタに `ai-dev-terminal
+        Helper (Renderer)` が CPU 使用で稼働＝Chromium マルチプロセス）。HUD の「WKWebView」は私の UA 判定
+        バグ（CEF がこの構成で Safari 風 UA を返す／要 `navigator.userAgentData` 等で判定へ修正）。**
+        → つまり「WKWebView compositor バグ」説は**完全に否定**。動くスパイクも固まる本体も両方 CEF。
+  - [x] **描画停止の確定測定（0.6.11 HUD, 実機）**：vim 中にキーを打っても `total ticks` が増えない＝
+        **xterm の描画ループが止まっている**（present 問題＝「描いてるが映らない」ではない）。
+        **WebGL でも DOM でも同じ**（レンダラ非依存）＝GPU/WebGL 説も否定。GPU プロセス欠如の観測もあったが
+        DOM で再現する以上、主因ではない。0.6.11 の IntersectionObserver 常時可視化修正も効かず
+        ＝pause 機構とも違う可能性。残る二分＝(a) vim の出力が xterm に届いていない（pty/frontend のデータ停止）
+        か (b) レンダラが別要因で停止。未確定（Alt+Shift+D のバッファダンプで切り分け可能だが実機要）。
+  - [ ] **判断（2026-12-18）：これ以上の“ブラインドビルド＋実機手テスト”は費用対効果が悪い**
+        （Linux からは CEF をビルド/再現/デバッグ不可、2ヶ月＋多数サイクル、成功確率低）。
+        → **Mac の編集は内蔵エディタ運用に確定**（CodeMirror＝通常HTMLで確実に描画。Alt+クリック／`+✎` タブ。
+        検索置換も 0.6.9 で入済）。**vim-in-terminal は Windows/Linux では使用可**。
+        → 再挑戦するなら **macOS 実機で**：Console.app の CEF ログ、devtools で `navigator.userAgent`/
+        データ到達の確認、CEF の GPU/compositor フラグ（`command_line_arg`）試行、または Tauri3/CEF の更新待ち。
+        診断ツール（HUD・平面化・ダンプ）は温存。
         （xterm/presentパイプ）へ。tick止まる＝描画pause調査（RenderService._isPaused / IO）。
         どうしても不可なら Mac の編集は内蔵エディタ運用に確定。
 
