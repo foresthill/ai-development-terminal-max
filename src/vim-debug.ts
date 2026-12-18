@@ -40,25 +40,41 @@ export function initFlatTermFromStorage(): void {
 /// confirm, on-device, that the macOS build is really running on CEF and not a
 /// silent WKWebView fallback.
 function engineLabel(): string {
+  // RELIABLE engine test (the UA string alone lied before — CEF carried a Safari-shaped UA):
+  // Chromium/CEF exposes navigator.userAgentData AND window.chrome; WKWebView exposes neither.
+  // Feature-detect the engine, then use the UA only for the version number.
+  const anyNav = navigator as unknown as { userAgentData?: unknown };
+  const anyWin = window as unknown as { chrome?: unknown };
+  const isChromium = !!anyNav.userAgentData || typeof anyWin.chrome === "object";
   const ua = navigator.userAgent || "";
-  if (/\bCrKey|Chrome\/|Chromium\/|CEF/i.test(ua)) {
+  if (isChromium) {
     const m = ua.match(/(?:Chrome|Chromium)\/(\d+)/i);
-    return m ? `CEF/Chromium ${m[1]}` : "CEF/Chromium";
+    return `CEF/Chromium${m ? " " + m[1] : ""}`;
   }
-  if (/\bAppleWebKit\b/.test(ua) && /\bVersion\/.*Safari/.test(ua)) {
-    const m = ua.match(/Version\/(\d+)/);
-    return m ? `WKWebView ${m[1]}` : "WKWebView";
-  }
-  return "unknown";
+  const m = ua.match(/Version\/(\d+)/);
+  return `WKWebView${m ? " " + m[1] : ""}`;
 }
 
 let hudEl: HTMLElement | null = null;
 let hudTimer: number | null = null;
 let lastTick = 0;
+let lastBytes = 0;
 
-/// Show/hide the render HUD. When on, a 1s interval reads the FRONT terminal's
-/// render-tick (set by createTerminalLayer's onRender) and reports the per-interval
-/// delta, so a frozen-but-rendering terminal is visibly distinct from a paused one.
+const ls = (k: string): string => {
+  try {
+    return localStorage.getItem(k) ?? "";
+  } catch {
+    return "?";
+  }
+};
+const frontTerm = () => document.querySelector<HTMLElement>(".layer-terminal.front");
+
+/// Show/hide the render HUD. A 1s interval reads the FRONT terminal's render-tick
+/// (xterm onRender) AND its pty-byte counter (bytes the PTY actually delivered). The
+/// two together pinpoint a freeze: `pty in` climbing + `render` flat = data arrives but
+/// isn't rendered; `pty in` flat = no data arriving (PTY stall); both climbing + frozen
+/// screen = rendered-but-not-presented (compositor). Also shows the real engine + the
+/// relevant saved settings, so the user can read their actual runtime state off-screen.
 export function setRenderHud(on: boolean): void {
   if (!on) {
     if (hudTimer !== null) {
@@ -76,25 +92,28 @@ export function setRenderHud(on: boolean): void {
   hudEl.style.display = "";
   const engine = engineLabel();
   const tick = () => {
-    let webgl = false;
-    try {
-      webgl = localStorage.getItem("aidt-webgl") === "1";
-    } catch {
-      /* ignore */
-    }
-    const front = document.querySelector<HTMLElement>(".layer-terminal.front");
-    const cur = front ? +(front.dataset.rtick ?? "0") : 0;
-    const delta = cur - lastTick;
-    lastTick = cur;
+    const front = frontTerm();
+    const curTick = front ? +(front.dataset.rtick ?? "0") : 0;
+    const curBytes = front ? +(front.dataset.ptybytes ?? "0") : 0;
+    const dTick = curTick - lastTick;
+    const dBytes = curBytes - lastBytes;
+    lastTick = curTick;
+    lastBytes = curBytes;
+    const webgl = ls("aidt-webgl") === "1";
     const flat = document.documentElement.classList.contains(FLAT_CLASS);
+    const bit = (k: string) => (ls(k) === "1" ? "1" : "0");
     if (hudEl)
       hudEl.textContent =
         `engine: ${engine}\n` +
         `renderer: ${webgl ? "WebGL" : "DOM"}${flat ? " · flat" : ""}\n` +
-        `render: ${delta > 0 ? `+${delta}/s ▶ (painting)` : "0/s ⏸ (idle/paused)"}\n` +
-        `total ticks: ${cur}`;
+        `pty in:  ${dBytes > 0 ? `+${dBytes} B/s ▶ (data)` : "0 B/s ⏸ (no data)"}\n` +
+        `render:  ${dTick > 0 ? `+${dTick}/s ▶ (painting)` : "0/s ⏸ (idle)"}\n` +
+        `set: wgl=${bit("aidt-webgl")} flat=${bit("aidt-flat-term")} alt=${bit("aidt-altscreen-compat")} th=${ls("aidt-theme") || "default"}\n` +
+        `total: ticks=${curTick} bytes=${curBytes}`;
   };
-  lastTick = +(document.querySelector<HTMLElement>(".layer-terminal.front")?.dataset.rtick ?? "0");
+  const f0 = frontTerm();
+  lastTick = +(f0?.dataset.rtick ?? "0");
+  lastBytes = +(f0?.dataset.ptybytes ?? "0");
   tick();
   hudTimer = window.setInterval(tick, 1000);
 }

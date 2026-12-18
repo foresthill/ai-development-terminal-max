@@ -839,6 +839,10 @@ export async function startLayer(layer: Layer, cols: number, rows: number) {
     onData: (bytes) => {
       if (dbgOn()) dbgLog(`OUT[${Array.from(bytes).slice(0, 48).join(",")}]${bytes.length > 48 ? "…" : ""} ${layer.title}`); // TEMP
       layer.lastOutput = performance.now();
+      // Diagnostic (vim-debug HUD): count bytes the PTY actually delivered to this layer.
+      // Pairs with data-rtick (renders) to split "no data arriving (PTY stall)" from
+      // "data arrives but not rendered". Cheap integer bump on the layer element.
+      layer.el.dataset.ptybytes = String((+(layer.el.dataset.ptybytes ?? "0") || 0) + bytes.length);
       layer.term!.write(bytes);
     },
   });

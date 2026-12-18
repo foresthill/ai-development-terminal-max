@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.16] - 2026-12-18
+
+### Added (diagnostic — the vim freeze is NOT the build)
+- **Render HUD now shows `pty in` (bytes the PTY actually delivered) next to `render`.** Since
+  0.6.15 (source + lock + CI toolchain all byte-identical to the working 0.6.12) still freezes,
+  the freeze is a RUNTIME/timing issue, not the build or engine. The HUD now splits the two
+  remaining possibilities on one screen, while vim is frozen and you type:
+  `pty in` climbing + `render` flat = data arrives but isn't rendered (display problem);
+  `pty in` flat = no data arriving (PTY stall). `onData` counts bytes per terminal (`data-ptybytes`).
+- **Reliable engine label** (feature-detect `navigator.userAgentData` / `window.chrome` instead
+  of the UA string, which lied before) and a **settings line** (`wgl/flat/alt/theme`) so the
+  real engine and the saved toggle values are readable off-screen.
+- No behavior change otherwise; keeps the 0.6.12 known-good `Cargo.lock` (portable-pty 0.9.0).
+
 ## [0.6.15] - 2026-12-18
 
 ### Fixed
