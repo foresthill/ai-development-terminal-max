@@ -77,69 +77,75 @@ app.ts before that follow-up lands** — put new concerns in their own module.
 
 ## vim / full-screen TUIs — read before touching the terminal renderer
 
-**Status (2026-11-12): input SOLVED; display is a WKWebView-ONLY bug — FIXED by switching
-the webview engine to CEF (Chromium). Proven on macOS 26.**
-Full-screen TUIs (vim/less/htop) don't display on **macOS 26 (Tahoe) release builds** under
-the system WKWebView — a compositor bug ([wry#1848](https://github.com/tauri-apps/wry/issues/1848))
-that is **not our code** and is WKWebView-specific (Windows/WebView2, Linux/WebKitGTK and
-older macOS are fine; Electron apps like VS Code, which bundle Chromium, are fine).
-**Breakthrough (spike/cef):** a minimal Tauri 3.0-alpha app using `tauri-runtime-cef`
-(Chromium) runs vim fine on macOS 26 — the same xterm.js frontend, just a different engine.
-So the real fix is **migrate the app to the Tauri 3 CEF runtime**, not a DOM editor.
-- **Proof:** `spike/cef/` branch, `spike/cef-terminal/` — builds on macOS 26, `vi` renders &
-  responds. See its README.
-- **Earlier (now-superseded) plan** was a DOM-based editor layer because the display was
-  thought unfixable in-webview. The editor layer still works and can stay as a fallback,
-  but TUIs-in-terminal are no longer blocked once the CEF migration lands.
-- **CEF migration cost** (tracked for the real work): Tauri 2.12 → 3.0 **alpha**, plugins to
-  3.0-alpha, CI/signing/updater rework, +~170MB (bundled Chromium), CMake/Ninja + ~1GB CEF
-  build. macOS config note: Tauri 3 may reject `macOSPrivateApi` on older alphas — revisit.
-- Do NOT keep spending cycles on webview/CSS/renderer tricks for WKWebView — those are
-  exhausted (see dead-ends + journey doc). The path forward is the engine swap.
+**Status (2026-12-18): SOLVED. The vim freeze was NEVER a webview/compositor bug — it was
+the PTY reader giving up on a live child. Fixed in `pty.rs` (v0.6.12). `vi` now renders and
+responds on macOS (Apple Silicon + Intel), confirmed on-device.**
 
-Full write-up: `docs/2026-07-15-vim-debugging-journey.md`.
+### ⭐ The biggest lesson of this project — read this before touching the terminal
 
-- **Input side: SOLVED.** vim died seconds after opening because the PTY reader
-  treated *any* read error as exit → `pty-exit` → layer close → SIGHUP → vim
-  died with the shell. macOS returns transient read errors while the child is
-  alive; vim's startup terminal queries trigger them, **nano's don't** — that
-  asymmetry is what made this look like an alt-screen/xterm bug for ~30 build
-  cycles. Fixed in `pty.rs` with a `libc::kill(pid, 0)` liveness check.
-- **Display side: macOS 26 WKWebView compositor bug — [wry#1848](https://github.com/tauri-apps/wry/issues/1848), NOT our code.**
-  On an Apple-Silicon RELEASE build the compositor stops presenting new frames for any
-  full-screen in-place redraw while the DOM keeps updating. Proof: `Alt+Shift+D` showed
-  `DOM rows=27 nonEmpty=27` with row 0 = `HELLO` while the screen still showed the empty
-  first frame, and `cat test.txt` = `HELLO` — input, xterm, the DOM and the file were all
-  correct; only the painted pixels were stale. It reproduces with the DOM renderer AND
-  WebGL, with a single layer, and survives a window resize. Our versions (wry 0.55.1 /
-  tauri 2.11.2) match the report. Full write-up:
-  `docs/2026-10-24-macos26-wkwebview-altscreen.md`.
-  - **The alt-screen workaround did NOT fix it (disabled 2026-10-25).** We tried swallowing
-    the alt-screen switch (DECSET 47/1047/1049) so TUIs render on the normal buffer. On
-    device, the dump then showed `type=normal` with the DOM fully populated — **and the
-    screen was STILL frozen.** The macOS 26 compositor fails to present full-screen in-place
-    redraws on **either** buffer; the alt-screen was never the discriminator. So
-    `sys::alt_screen_broken` now returns `false` (no-op); the swallow code stays only for
-    history. The one update that DID present was single-line scroll/append (`printf
-    '\rcount'`) and shell output — i.e. only the moving/appended region repaints.
-  - **The real plan: a DOM-based editor layer.** A normal-HTML editor (textarea/CodeMirror)
-    repaints fine on macOS 26 (it's not a terminal), so that's how editing works there.
-    vim-in-terminal stays the path on Windows/Linux/older macOS.
-  - **⚠️ PROCESS RULE: validate terminal-rendering changes in a RELEASE build
-    (`pnpm tauri build`), NEVER only `tauri dev`** — dev never showed this bug (the
-    regression is release-only), which cost many cycles. HMR/DevTools stays fine for
-    logic/layout/theming.
-- **Dead ends — do NOT retry on this bug** (all confirmed useless for the macOS 26
-  compositor freeze, in a real release): removing `.stack`'s 3D context; de-promoting
-  `.layer` (drop transition/clip); per-render repaint nudges on `.xterm-screen`/`.layer`
-  (opacity/transform/filter/`display`-reflow); a window resize; enabling the `devtools`
-  feature; switching DOM↔WebGL; **swallowing the alt-screen (TUIs on the normal buffer
-  freeze the same way)**. Still true generally: `window.IntersectionObserver = undefined`
-  throws inside `open()` → blanks every terminal (use `delete`, not `= undefined`). The
-  only real fixes left: a newer wry/WebKit with the bug fixed, or native rendering — but
-  for *editing* specifically, the DOM editor layer sidesteps all of it.
-- **Debug tracers** live behind `Alt+D` (off by default — when off they don't run
-  at all, including the per-output-byte tracer).
+The symptom (full-screen TUIs freeze on macOS after the first frame: screen stops updating,
+but input still works and `:wq` still saves; `nano` is fine) **looked exactly like a render
+bug** and we chased the webview for ~2 months. It was a **data-pipeline bug in Rust**, one
+layer below rendering.
+
+**Root cause (`src-tauri/src/pty.rs`):** the reader thread counted transient macOS PTY
+`read()` errors (EIO — macOS returns these on the master while a full-screen program runs;
+**vim provokes storms of them, nano doesn't**) and, after **50 consecutive** ones, `break`ed
+out of the loop and **stopped reading even though the child was alive**. vim's redraws then
+reached no one → frozen screen, live process, working input. `errs` only reset on a
+successful read, so a storm with no reads in between hit the cap in ~0.5s.
+
+**Fix:** never give up while the child is alive (`child_is_alive` via `kill(pid,0)`). On a
+transient read error with a live child, back off briefly and keep reading; the storm is
+transient, so reads resume and the terminal un-freezes itself. Real terminations are
+unchanged: EOF (`Ok(0)`), a closed channel, or the child actually exiting. **Engine-agnostic.**
+
+**How we finally found it (the method that mattered):** we stopped guessing and built a
+**render HUD** (Settings → 🧪 Labs → "Render HUD": `engine` / `renderer` / **render-tick rate**).
+It answered the one question 2 months of CSS/engine work never did — *is the renderer running
+at all?* With vim frozen, typing keys, **`total ticks` did NOT advance** (and it was flat on
+BOTH the DOM and WebGL renderers). That ruled out "rendered-but-not-presented" (a compositor
+problem) and pointed upstream: **no data is arriving → look at the PTY, not the webview.**
+
+**Diagnostic / lesson rules (keep these):**
+- When a screen "freezes", first distinguish **"not rendered" vs "rendered-but-not-presented"**
+  before touching the renderer. A render-tick counter (xterm `onRender`) + a buffer dump
+  (`Alt+Shift+D`, `dumpLayerBuffer`) separate them in seconds. This is the whole game.
+- A symptom's layer ≠ the bug's layer. "Screen frozen" was rendering; the cause was PTY I/O.
+- Don't treat a transient I/O error as terminal. For a child process, **process liveness**
+  (`kill(pid,0)`), not an error count, is the correct "should I stop?" signal.
+- `nano` works but `vim` doesn't → suspect **data/PTY-timing asymmetry**, not the renderer
+  (both redraw full-screen). This exact asymmetry also caused the earlier *input* bug.
+- ⚠️ Validate terminal changes in a RELEASE build (`pnpm tauri build`), not only `tauri dev`.
+
+**Misdiagnosis history (so nobody re-walks it):** for ~2 months this was blamed on the
+"macOS 26 WKWebView compositor bug" (wry#1848). Every webview/CSS fix failed: alt-screen
+compat, DOM↔WebGL swap, flattening `.layer` transforms/clip, repaint nudges, resize, the
+IntersectionObserver always-visible patch. We even **migrated the whole app to the CEF
+(Chromium) runtime** (Tauri 3 alpha) believing the engine was the fix — it still froze,
+because the bug was in the PTY layer all along. Note the HUD's `engine` label was briefly
+*wrong* (UA-string parsing said "WKWebView" while Activity Monitor showed CEF Renderer
+processes running) — trust process-level evidence over a UA string. Full journeys:
+`docs/2026-07-15-vim-debugging-journey.md`, `docs/2026-12-18-vim-freeze-RESOLVED-pty-eio.md`.
+
+**On the CEF migration:** it was NOT needed for this bug (the fix is engine-agnostic). It is
+currently in place (macOS uses `tauri-runtime-cef`; Windows/Linux use wry). Whether to keep
+CEF or revert to wry on macOS is a *separate* decision (bundle size, alpha stability) — do
+not entangle it with the vim fix, which stands on either engine.
+
+**Earlier input-side fix (still valid):** vim once died seconds after opening because the PTY
+reader treated *any* read error as exit → `pty-exit` → layer close → SIGHUP → vim died with
+the shell. Fixed with the same `kill(pid,0)` liveness check. The display-side freeze (above)
+was the *second* half of the same root cause: the liveness check kept vim alive, but the
+`errs < 50` cap still stopped the reader — so it only moved the failure from "dies" to
+"freezes". The real fix removes the cap entirely while the child lives.
+
+- **Debug tools** (keep for any future terminal work): `Alt+D` input/output tracer and
+  `Alt+Shift+D` buffer dump (both off by default); Settings → 🧪 Labs → Render HUD
+  (`vim-debug.ts`), "Flatten terminal compositing", and the alt-screen/WebGL renderer toggles.
+  The IntersectionObserver always-visible wrap (`xterm-visibility.ts`) is a harmless no-op now
+  but left in. General gotcha: `window.IntersectionObserver = undefined` throws inside xterm
+  `open()` and blanks every terminal — use `delete`, not `= undefined`.
 
 ## Status
 

@@ -1,5 +1,10 @@
 # なぜ vim だけが死んだのか — xterm.js を疑い続けて、PTY に辿り着くまで
 
+> **【2026-12-18 追記・最終解決】** この後さらに「表示が固まる」第2形態が続いたが、**最終的な真因も PTY だった**
+> （リーダが macOS の一時 read エラー(EIO)を50連続で数え、生きている子を見捨てて読み取り停止）。
+> webview / CEF は無関係。v0.6.12 で修正・実機確認済み。決着の詳細 → `2026-12-18-vim-freeze-RESOLVED-pty-eio.md`。
+> （※この間、約2ヶ月「WKWebView 合成バグ」と誤診し CEF 移行まで行ったが不要だった。）
+
 *2026-07-15 / ai-development-terminal-max の開発記録*
 
 自作ターミナル（Tauri + xterm.js）で **vim だけが動かなかった**。`nano` は動く。Terminal.app でも cmux でも vim は動く。**このアプリの中でだけ**、vim は開いた数秒後に死ぬ。
