@@ -77,6 +77,18 @@ app.ts before that follow-up lands** — put new concerns in their own module.
 
 ## vim / full-screen TUIs — read before touching the terminal renderer
 
+> **⚠️ UPDATE 2026-12-18 (0.6.15) — the engine conclusion below is now in DOUBT.** vim froze
+> again on 0.6.13 (wry) AND 0.6.14 (CEF) although their source was byte-identical to the
+> working 0.6.12. The real difference was **`Cargo.lock` drift**: regenerating the lock (remove
+> then re-add CEF via `cargo check`) silently bumped **66 transitive deps incl. `portable-pty`
+> 0.9.0→0.9.1**. So the re-freeze was a dependency change, NOT the webview engine — meaning the
+> "CEF is required / bug (B)" claim below may be WRONG (both engines froze only because both
+> had the drifted lock). 0.6.15 pins `Cargo.lock` back to 0.6.12 verbatim (portable-pty 0.9.0)
+> and builds `--locked`. **Open questions, verify before trusting the two-bug story:** does vim
+> work on 0.6.15 (CEF + good lock)? If yes, next test wry + good lock — if THAT works too, CEF
+> was never needed and we can drop it for −170MB. Suspect `portable-pty 0.9.1` as the regressor.
+> **Lesson: a `cargo check` that re-resolves the lock is a behavioral change — use `--locked`.**
+
 **Status (2026-12-18): SOLVED by TWO fixes — there were two overlapping bugs that masked
 each other. (A) a PTY-reader bug (engine-agnostic, fixed in `pty.rs` v0.6.12) AND (B) a
 WKWebView-specific display freeze that the CEF (Chromium) runtime avoids. On CEF only (A)

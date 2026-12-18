@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.15] - 2026-12-18
+
+### Fixed
+- **Pinned `Cargo.lock` back to the exact 0.6.12 (known-working) dependency set.** vim froze
+  again on 0.6.13 AND 0.6.14 despite the frontend/Rust **source being byte-identical to 0.6.12**
+  (verified by diff). The real difference was the **lockfile**: regenerating `Cargo.lock` twice
+  (removing then re-adding CEF via `cargo check`) silently bumped **66 transitive dependency
+  versions** — including **`portable-pty` 0.9.0 → 0.9.1**, the PTY library itself. So the
+  "freeze came back" was a dependency drift, not the webview engine. 0.6.15 restores the 0.6.12
+  `Cargo.lock` verbatim (portable-pty back to 0.9.0) and builds with `--locked`, so the binary
+  matches the version where vim worked. **This also means CEF vs wry may NOT be the
+  differentiator after all** — the engine question is reopened (see CLAUDE.md); macOS stays on
+  CEF for now only because that is the known-good 0.6.12 config.
+- Lesson: never let `cargo check`/`build` silently re-resolve the lock on a known-good build —
+  use `--locked`, and treat `Cargo.lock` drift as a real behavioral change.
+
 ## [0.6.14] - 2026-12-18
 
 ### Fixed
