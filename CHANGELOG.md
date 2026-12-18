@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.14] - 2026-12-18
+
+### Fixed
+- **Restored the CEF (Chromium) runtime on macOS — the 0.6.13 revert to wry was wrong.**
+  0.6.13 dropped CEF to save ~170MB on the assumption the vim fix was engine-agnostic. It is
+  not: vim froze again on wry (0.6.13) even with the PTY fix. There are **two** bugs — (A) the
+  PTY-reader cap (engine-agnostic, fixed 0.6.12) and (B) a WKWebView-specific display freeze
+  that CEF avoids — and they masked each other. macOS needs both fixes, so CEF is back
+  (`tauri-runtime-cef`); Windows/Linux stay on wry. The ~170MB is the price of vim working on
+  macOS. (Open question for later: whether bug B is a fixable WKWebView issue so wry could work
+  too — to be diagnosed with the Render HUD before any further engine flip.)
+
+### Notes
+- **localStorage is per-webview-engine.** The 0.6.13 wry build showed a pre-CEF workspace
+  (different window count, reverted agent icons) because CEF and WKWebView keep localStorage in
+  different on-disk stores. The memory DB (`~/.aidt/memory.db`) and harvested sessions
+  (`~/.claude/*.jsonl`) are engine-independent, so they stayed current. Switching back to CEF
+  (0.6.14) restores the CEF-side workspace. See CLAUDE.md.
+
 ## [0.6.13] - 2026-12-18
 
 ### Changed

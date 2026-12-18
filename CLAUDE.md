@@ -77,9 +77,15 @@ app.ts before that follow-up lands** — put new concerns in their own module.
 
 ## vim / full-screen TUIs — read before touching the terminal renderer
 
-**Status (2026-12-18): SOLVED. The vim freeze was NEVER a webview/compositor bug — it was
-the PTY reader giving up on a live child. Fixed in `pty.rs` (v0.6.12). `vi` now renders and
-responds on macOS (Apple Silicon + Intel), confirmed on-device.**
+**Status (2026-12-18): SOLVED by TWO fixes — there were two overlapping bugs that masked
+each other. (A) a PTY-reader bug (engine-agnostic, fixed in `pty.rs` v0.6.12) AND (B) a
+WKWebView-specific display freeze that the CEF (Chromium) runtime avoids. On CEF only (A)
+manifested, so the PTY fix alone made vim work (0.6.12). Reverting CEF→wry (0.6.13)
+reintroduced (B): vim froze again on wry EVEN WITH the PTY fix — proving the engine matters.
+So CEF was restored (0.6.14). Both are required on macOS: PTY fix + CEF. `vi` works on CEF
+(0.6.12 and 0.6.14), confirmed on-device; it freezes on wry (0.6.13). ⚠️ Earlier wording in
+this file said the freeze was "NEVER a webview bug / engine-agnostic" — that was WRONG about
+(B); the PTY *fix* is engine-agnostic, but a full working macOS build needs CEF too.**
 
 ### ⭐ The biggest lesson of this project — read this before touching the terminal
 
@@ -122,19 +128,34 @@ problem) and pointed upstream: **no data is arriving → look at the PTY, not th
 "macOS 26 WKWebView compositor bug" (wry#1848). Every webview/CSS fix failed: alt-screen
 compat, DOM↔WebGL swap, flattening `.layer` transforms/clip, repaint nudges, resize, the
 IntersectionObserver always-visible patch. We even **migrated the whole app to the CEF
-(Chromium) runtime** (Tauri 3 alpha) believing the engine was the fix — it still froze,
-because the bug was in the PTY layer all along. Note the HUD's `engine` label was briefly
+(Chromium) runtime** (Tauri 3 alpha) believing the engine was the fix — it STILL froze on CEF,
+which read as "CEF didn't help". It turned out CEF *had* fixed bug (B); the PTY bug (A) was
+still freezing it, masking that. Both were real; each hid the other's fix. Note the HUD's `engine` label was briefly
 *wrong* (UA-string parsing said "WKWebView" while Activity Monitor showed CEF Renderer
 processes running) — trust process-level evidence over a UA string. Full journeys:
 `docs/2026-07-15-vim-debugging-journey.md`, `docs/2026-12-18-vim-freeze-RESOLVED-pty-eio.md`.
 
-**On the CEF migration (REVERTED 0.6.13):** it was NOT needed for this bug (the fix is
-engine-agnostic), so macOS was reverted from `tauri-runtime-cef` back to `tauri-runtime-wry`
-(system webview) — **all platforms now use wry** — dropping ~170MB and the CEF/CMake/Chromium
-build complexity. The app stays on Tauri 3.0-alpha; only the runtime crate changed.
-`_aarch64.dmg` / `_x64.dmg` names and darwin updater keys are unchanged (auto-update intact).
-If a full-screen TUI ever froze again *only* on macoS/wry it would implicate the webview after
-all — but the PTY fix is engine-independent, so it should not.
+**On the CEF migration (reverted 0.6.13, then RE-RESTORED 0.6.14 — CEF is required on macOS):**
+0.6.13 reverted macOS to wry to drop ~170MB, on the assumption the fix was engine-agnostic.
+It is NOT: vim froze again on wry (0.6.13) even with the PTY fix, so CEF was restored (0.6.14).
+This was a hasty revert — shipped without first verifying vim on wry, the exact "conclude
+before the falsifying test" trap this whole saga is about. So **macOS = CEF (`tauri-runtime-cef`),
+Windows/Linux = wry**; the ~170MB is the price of vim working on macOS. The app stays on Tauri
+3.0-alpha; `_aarch64.dmg` / `_x64.dmg` names + darwin updater keys are unchanged. Open question
+if ~170MB matters: is bug (B) a fixable WKWebView issue (so wry could work too)? Diagnose it
+first with the Render HUD on wry (ticks climbing while frozen = a present/compositor issue) —
+do NOT revert to wry again without that evidence.
+
+**⚠️ localStorage is per-webview-engine — switching CEF↔wry resets the user's workspace/settings.**
+localStorage (the workspace `aidt-workspace` = windows + agent icons + layout; `aidt-projects`;
+and the toggle keys `aidt-lang` / `aidt-webgl` / `aidt-altscreen-compat` / `aidt-flat-term` /
+`aidt-render-hud`) lives in the *webview's* data store, and CEF (Chromium) and WKWebView keep
+it in DIFFERENT directories on disk. So a CEF↔wry switch makes the app read a different box —
+e.g. 0.6.13 (wry) showed a pre-CEF workspace (old window count + reverted icons). What does NOT
+move: the memory store is a plain file at `~/.aidt/memory.db` (SQLite, see memory.rs) and
+harvested sessions come from `~/.claude/*.jsonl` — both independent of the engine, so they stay
+current. That split (localStorage reverts, `~/.aidt`+filesystem stays) is the fingerprint of an
+engine switch, and is another reason not to flip engines casually.
 
 **Earlier input-side fix (still valid):** vim once died seconds after opening because the PTY
 reader treated *any* read error as exit → `pty-exit` → layer close → SIGHUP → vim died with
