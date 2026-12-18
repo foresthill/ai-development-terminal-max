@@ -141,10 +141,25 @@ pub fn spawn_pty(
                 // and SIGHUPs a full-screen child (vim). `kill(pid, 0)` == 0 while
                 // the process still exists.
                 Err(_) => {
-                    let alive = child_is_alive(child_pid);
-                    errs += 1;
-                    if alive && errs < 50 {
-                        std::thread::sleep(std::time::Duration::from_millis(10));
+                    // NEVER give up reading while the child is alive. macOS returns
+                    // transient read errors (EIO) on the PTY master while a full-screen
+                    // program runs — vim provokes storms of them (nano doesn't). The old
+                    // `errs < 50` cap broke out of the loop after ~50 consecutive hiccups
+                    // and stopped the reader, so vim's redraws reached no one: the screen
+                    // froze though vim stayed alive (input still worked, `:wq` still saved).
+                    // That was THE vim-freeze bug (looked like a webview/compositor issue
+                    // for ~2 months; it was here). The real terminations are EOF (Ok(0))
+                    // and channel loss above, plus the child actually exiting (below). A
+                    // live child is retried forever with a short, lightly escalating back-off
+                    // so a sustained storm never spins the CPU; the storm is transient, so
+                    // reads resume and the terminal un-freezes on its own.
+                    if child_is_alive(child_pid) {
+                        errs = errs.saturating_add(1);
+                        std::thread::sleep(std::time::Duration::from_millis(if errs < 20 {
+                            2
+                        } else {
+                            20
+                        }));
                         continue;
                     }
                     reason = "err";

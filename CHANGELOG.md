@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.12] - 2026-12-18
+
+### Fixed
+- **The vim freeze — real root cause, in the PTY reader (not the webview).** For ~2
+  months full-screen TUIs (vim) froze on macOS after the first frame: the screen
+  stopped updating though input still worked and `:wq` still saved. It was blamed on
+  the webview compositor (WKWebView/CEF), but on-device measurement (render-tick HUD)
+  showed xterm's render loop simply stops — no new data arrives — while the engine is
+  in fact CEF. The cause was in `pty.rs`: the reader thread counted transient macOS PTY
+  read errors (EIO, which vim provokes in storms and nano does not) and, after 50
+  consecutive ones, **broke out of the loop and stopped reading even though the child
+  was alive.** vim's redraws then reached no one — frozen screen, live process. The
+  reader now never gives up while the child is alive (verified via `kill(pid,0)`): it
+  backs off briefly and keeps reading, so the transient storm passes and the terminal
+  resumes. Real terminations are unchanged: EOF, a closed channel, or the child
+  actually exiting. Engine-agnostic (so it also removes the last reason the CEF
+  migration existed for).
+
 ## [0.6.11] - 2026-12-17
 
 ### Fixed
