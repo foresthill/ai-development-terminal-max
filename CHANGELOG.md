@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.17] - 2026-12-19
+
+### Added (diagnostic)
+- **Tap the Render HUD to copy its recent log** (last 60 one-second samples: `pty/s` and
+  `render/s`, plus engine + settings header) to the clipboard. The live numbers change too
+  fast to screenshot; this captures the history so a frozen-vim session can be read back as
+  "pty kept arriving while render stayed 0" (or whatever actually happened). HUD is now
+  clickable (`pointer-events: auto`).
+
 ## [0.6.16] - 2026-12-18
 
 ### Added (diagnostic — the vim freeze is NOT the build)

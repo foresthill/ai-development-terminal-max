@@ -59,6 +59,11 @@ let hudEl: HTMLElement | null = null;
 let hudTimer: number | null = null;
 let lastTick = 0;
 let lastBytes = 0;
+// Ring buffer of per-second HUD samples, so the user can CLICK the HUD to copy the
+// recent history (numbers change too fast to screenshot). Each line records whether
+// data arrived (pty) and whether the renderer ran (render) that second.
+const hudSamples: string[] = [];
+const HUD_MAX_SAMPLES = 60;
 
 const ls = (k: string): string => {
   try {
@@ -68,6 +73,33 @@ const ls = (k: string): string => {
   }
 };
 const frontTerm = () => document.querySelector<HTMLElement>(".layer-terminal.front");
+
+/// Copy the recent HUD history to the clipboard (click the HUD). Tauri's clipboard is
+/// more reliable than navigator.clipboard in the webview; fall back if unavailable.
+async function copyHudLog(): Promise<void> {
+  const header = `aidt HUD log — engine: ${engineLabel()} · renderer: ${ls("aidt-webgl") === "1" ? "WebGL" : "DOM"} · set wgl=${ls("aidt-webgl") || "0"} flat=${ls("aidt-flat-term") || "0"} alt=${ls("aidt-altscreen-compat") || "0"} th=${ls("aidt-theme") || "default"}`;
+  const body = [header, "time        pty/s   render/s", ...hudSamples].join("\n");
+  let ok = false;
+  try {
+    const mod = await import("@tauri-apps/plugin-clipboard-manager");
+    await mod.writeText(body);
+    ok = true;
+  } catch {
+    try {
+      await navigator.clipboard.writeText(body);
+      ok = true;
+    } catch {
+      /* no clipboard */
+    }
+  }
+  if (hudEl) {
+    const prev = hudEl.textContent;
+    hudEl.textContent = ok ? `copied ${hudSamples.length} samples ✓` : "copy failed (select text manually)";
+    setTimeout(() => {
+      if (hudEl && prev) hudEl.textContent = prev;
+    }, 1200);
+  }
+}
 
 /// Show/hide the render HUD. A 1s interval reads the FRONT terminal's render-tick
 /// (xterm onRender) AND its pty-byte counter (bytes the PTY actually delivered). The
@@ -87,6 +119,8 @@ export function setRenderHud(on: boolean): void {
   if (!hudEl) {
     hudEl = document.createElement("div");
     hudEl.className = "render-hud";
+    hudEl.title = "click to copy recent log";
+    hudEl.addEventListener("click", () => void copyHudLog());
     document.body.appendChild(hudEl);
   }
   hudEl.style.display = "";
@@ -102,6 +136,9 @@ export function setRenderHud(on: boolean): void {
     const webgl = ls("aidt-webgl") === "1";
     const flat = document.documentElement.classList.contains(FLAT_CLASS);
     const bit = (k: string) => (ls(k) === "1" ? "1" : "0");
+    // Record this second for the click-to-copy log.
+    hudSamples.push(`${new Date().toLocaleTimeString()}   ${String(dBytes).padStart(5)}   ${String(dTick).padStart(6)}`);
+    while (hudSamples.length > HUD_MAX_SAMPLES) hudSamples.shift();
     if (hudEl)
       hudEl.textContent =
         `engine: ${engine}\n` +
@@ -109,7 +146,7 @@ export function setRenderHud(on: boolean): void {
         `pty in:  ${dBytes > 0 ? `+${dBytes} B/s ▶ (data)` : "0 B/s ⏸ (no data)"}\n` +
         `render:  ${dTick > 0 ? `+${dTick}/s ▶ (painting)` : "0/s ⏸ (idle)"}\n` +
         `set: wgl=${bit("aidt-webgl")} flat=${bit("aidt-flat-term")} alt=${bit("aidt-altscreen-compat")} th=${ls("aidt-theme") || "default"}\n` +
-        `total: ticks=${curTick} bytes=${curBytes}`;
+        `total: ticks=${curTick} bytes=${curBytes}  ·  tap to copy log`;
   };
   const f0 = frontTerm();
   lastTick = +(f0?.dataset.rtick ?? "0");

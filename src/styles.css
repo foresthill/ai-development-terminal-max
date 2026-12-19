@@ -1844,7 +1844,8 @@ body {
   right: 6px;
   top: 6px;
   z-index: 10000;
-  pointer-events: none;
+  pointer-events: auto; /* clickable: tap to copy the recent HUD log to the clipboard */
+  cursor: pointer;
   white-space: pre;
   font: 11px/1.4 Menlo, monospace;
   color: #8ff0c0;
@@ -1852,6 +1853,8 @@ body {
   border: 1px solid #8ff0c055;
   padding: 5px 8px;
   border-radius: 5px;
+  -webkit-user-select: none;
+  user-select: none;
 }
 /* Flatten the terminal's ancestor chain (Settings → flatten). Removes every compositing
    promoter so Chromium paints the terminal with ordinary document painting — the test
