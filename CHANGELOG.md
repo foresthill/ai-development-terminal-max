@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.18] - 2026-12-19
+
+### Fixed (the vim freeze — real root cause #2: a render stall)
+- **Render-stall watchdog.** On-device HUD finally isolated the freeze: during a frozen vim,
+  `pty in` keeps climbing (data IS written to xterm) while `render` stays `⏸ 0/s` — so xterm's
+  RenderService had stopped and the buffer sat unpainted. (Not a PTY stall, not a compositor
+  present bug, not the engine, not the build — the earlier conclusions were wrong because we
+  were reading a single hard-to-capture frame.) `agent.ts` now runs a lightweight watchdog:
+  every 250ms, any terminal whose pty-bytes advanced but whose render-tick did not is kicked —
+  clear the RenderService paused flag and force a full refresh. It only acts on a detected
+  stall, so idle cost is ~nil. This is the engine-agnostic fix the PTY-reader change (0.6.12)
+  only half-addressed.
+
 ## [0.6.17] - 2026-12-19
 
 ### Added (diagnostic)

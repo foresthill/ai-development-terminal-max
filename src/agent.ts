@@ -336,6 +336,51 @@ export async function copyDebugLog(): Promise<string> {
   return `copied ${traceLines} trace + ${dumpLines} dump lines`;
 }
 
+// ---- Render-stall watchdog (the vim-freeze fix) ----
+// CONFIRMED on-device (0.6.16 HUD): during a vim freeze, pty bytes keep ARRIVING (data is
+// written into xterm) but the renderer never runs — `pty in` ▶ while `render` stays ⏸. So
+// xterm's RenderService has stopped and the buffer sits unpainted (NOT a PTY stall, NOT a
+// compositor present bug — that would keep rendering). This watchdog detects the stall per
+// terminal (pty bytes advanced since last check, but the render-tick did not) and kicks the
+// renderer back to life: clear the paused flag and force a full refresh. It only acts when a
+// stall is actually detected, so the idle cost is ~nothing. Internals are poked defensively
+// (optional-chaining + try/catch) so a future xterm that renames them degrades to a no-op.
+interface WatchedTerm {
+  el: HTMLElement;
+  term: Terminal;
+}
+const watchedTerms = new Set<WatchedTerm>();
+let watchdogTimer: number | null = null;
+
+function startRenderWatchdog(): void {
+  if (watchdogTimer !== null || typeof window === "undefined") return;
+  watchdogTimer = window.setInterval(() => {
+    for (const w of watchedTerms) {
+      if (!document.body.contains(w.el)) {
+        watchedTerms.delete(w); // terminal closed — stop watching it
+        continue;
+      }
+      const bytes = +(w.el.dataset.ptybytes ?? "0") || 0;
+      const rtick = +(w.el.dataset.rtick ?? "0") || 0;
+      const prevBytes = +(w.el.dataset.wdbytes ?? "0") || 0;
+      const prevRtick = +(w.el.dataset.wdrtick ?? "0") || 0;
+      // Data arrived (bytes grew) but no render happened (rtick unchanged) ⇒ renderer stalled.
+      if (bytes > prevBytes && rtick === prevRtick) {
+        try {
+          const core = (w.term as unknown as { _core?: { _renderService?: Record<string, unknown> } })._core;
+          const rs = core?._renderService;
+          if (rs && "_isPaused" in rs) rs._isPaused = false; // undo the RenderService pause
+          w.term.refresh(0, Math.max(0, w.term.rows - 1)); // force a full repaint
+        } catch {
+          /* xterm internals changed — safe to ignore */
+        }
+      }
+      w.el.dataset.wdbytes = String(bytes);
+      w.el.dataset.wdrtick = String(rtick);
+    }
+  }, 250);
+}
+
 export function createTerminalLayer(opts: {
   title: string;
   shell: string;
@@ -383,6 +428,9 @@ export function createTerminalLayer(opts: {
     // the screen looks frozen. Cheap integer bump on the layer element; read by the HUD.
     el.dataset.rtick = String((+(el.dataset.rtick ?? "0") || 0) + 1);
   });
+  // Watch this terminal for the render-stall (data arrives but no paint) and auto-recover it.
+  watchedTerms.add({ el, term });
+  startRenderWatchdog();
   // term.open() is DEFERRED to startLayer (when the host is attached to the DOM
   // and has a real size). Opening here — while `el` is still detached / zero-size
   // — makes xterm's RenderService IntersectionObserver mark the screen "hidden"
