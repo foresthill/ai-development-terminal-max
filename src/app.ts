@@ -19,6 +19,7 @@ import {
   copyDebugLog,
   cycleRecomposite,
   captureVimSnapshot,
+  rebuildTerminalSurface,
 } from "./agent";
 import { Project } from "./project";
 import { elementColor, cycleElement, type Element, type Spin } from "./elements";
@@ -1398,6 +1399,17 @@ export class App {
       const a = this.agents[this.focused];
       const f = a?.layers[a.active];
       void captureVimSnapshot(f?.kind === "terminal" ? f : null).then((s) => toast(`snap: ${s}`));
+      return;
+    }
+    // Alt+Shift+F: force a fresh compositor surface for the focused (frozen) terminal —
+    // detach→reattach the element so Chromium rebuilds the stale layer ("Option A").
+    // The one present-force not yet tried; if it makes a frozen vim appear, we automate it.
+    if (e.shiftKey && e.code === "KeyF") {
+      e.preventDefault();
+      e.stopPropagation();
+      const a = this.agents[this.focused];
+      const f = a?.layers[a.active];
+      toast(`rebuild: ${rebuildTerminalSurface(f?.kind === "terminal" ? f : null)}`);
       return;
     }
     const handlers: Record<string, () => void> = {

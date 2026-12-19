@@ -477,6 +477,43 @@ export async function captureVimSnapshot(layer: Layer | null): Promise<string> {
   return `${copied ? "copied✓" : "saved"} — ${verdict}`;
 }
 
+/// Alt+Shift+F — force a FRESH compositor surface for a frozen terminal (the "Option A"
+/// present-force). The 0.6.19 probe proved the DOM is painted correctly (`DOM == BUFFER`)
+/// but macOS/Chromium won't PRESENT it, and no CSS nudge (all 10 Alt+Shift+V strategies)
+/// nor window resize/minimize forces a present — those all poke the SAME stale compositor
+/// layer. This is the one genuinely-untried lever: DETACH the terminal element from the DOM
+/// and RE-ATTACH it at the same spot, so Chromium tears down the stale layer and builds a
+/// brand-new one (new rasterization → it must present). Then un-pause xterm's RenderService
+/// (detach marks it hidden) and force a full repaint. If this presents, the watchdog can
+/// automate it; if even a fresh layer stays blank, the failure is below app code and the
+/// honest path is the Electron shell. Returns a short status for a toast.
+export function rebuildTerminalSurface(layer: Layer | null): string {
+  if (!layer || !layer.term) return "no terminal focused";
+  const term = layer.term;
+  const el = layer.el; // the .layer-terminal card root — the composited ancestor
+  const parent = el.parentNode;
+  if (!parent) return "terminal already detached";
+  const next = el.nextSibling;
+  try {
+    parent.removeChild(el); // drop the stale composited layer
+    void document.body.offsetHeight; // commit the removal (reflow)
+    parent.insertBefore(el, next); // re-insert at the same position → fresh layer + raster
+    void el.offsetHeight; // commit the insertion
+    try {
+      const core = (term as unknown as { _core?: { _renderService?: Record<string, unknown> } })._core;
+      const rs = core?._renderService;
+      if (rs && "_isPaused" in rs) rs._isPaused = false; // detach paused it; un-pause
+    } catch {
+      /* xterm internals renamed — the detach/reattach alone may still present */
+    }
+    term.refresh(0, Math.max(0, term.rows - 1)); // force a full repaint into the fresh layer
+    term.focus(); // detach blurred the terminal — restore keyboard focus
+    return "rebuilt surface (detach→reattach) — did the screen update?";
+  } catch (e) {
+    return `rebuild failed: ${(e as Error).message}`;
+  }
+}
+
 // ---- continuous auto-capture (so a fleeting WORKING frame is never missed) ----
 // The user can't press the snapshot key fast enough: the numbers reset before they
 // catch the moment ("すぐ0に戻るので記録できてない"). So the app samples on its own

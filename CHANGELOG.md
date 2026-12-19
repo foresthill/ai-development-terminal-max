@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.21] - 2026-12-19
+
+### Added (vim-freeze — Option A: force a fresh compositor surface)
+- **`Alt+Shift+F` — rebuild the focused terminal's compositor surface.** The decisive proof is
+  in: a frozen vim has `DOM == BUFFER` (painted correctly) but macOS/Chromium won't *present*
+  it, and no CSS nudge (all 10 `Alt+Shift+V` strategies) nor window resize/minimize forces a
+  present — they all poke the *same* stale compositor layer. This is the one genuinely-untried
+  lever: **detach the terminal element from the DOM and re-attach it at the same spot**, so
+  Chromium tears down the stale layer and builds a brand-new one (new rasterization → it must
+  present), then un-pauses xterm's RenderService and forces a full repaint. If this makes a
+  frozen vim appear, the watchdog can automate it; if even a fresh layer stays blank, the
+  failure is below app code and the honest path is an **Electron shell** (bundled mature
+  Chromium presents alt-screen reliably, as VS Code/Warp/Hyper demonstrate — the webview+xterm
+  approach itself is sound; the Tauri-on-macOS present path is the weak spot).
+- Context (0.6.20 auto-capture confirmed): every terminal shows `DOM == buffer` whether working
+  or idle, so the painted-DOM match can't distinguish working from frozen — that difference
+  lives only in the compositor's presented pixels, invisible to any in-app JS. More logging
+  won't crack *why* it flips; `Alt+Shift+F` is the first thing that could actually change the
+  on-screen result. No behavior change otherwise. tsc + 102 tests + vite build green.
+
 ## [0.6.20] - 2026-12-19
 
 ### Added (vim-freeze — continuous auto-capture, so the fleeting frame is never missed)
