@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.19] - 2026-12-19
+
+### Added (vim-freeze diagnostic — the decisive probe + permanent snapshot)
+- **`Alt+Shift+P` — vim-freeze snapshot.** Over a focused terminal it answers the one question
+  the whole 2-month saga hinges on, on a key press: it compares the live xterm **buffer** to the
+  **painted `.xterm-rows` DOM** row-by-row and reports a verdict —
+  - *DOM == BUFFER* → the pixels are computed into the visible DOM but the screen is stale ⇒
+    **painted-but-not-presented (a compositor/present bug)**; the fix must force the compositor.
+  - *DOM != BUFFER* → xterm isn't painting the visible element ⇒ **render-target bug (fixable
+    in-app).**
+  It also records a **permanent cross-section** of the exact moment — engine, renderer, GPU
+  string (`WEBGL_debug_renderer_info`), display/DPR, window+terminal counts, JS-heap, uptime,
+  every Labs toggle — so a *rare working frame* can finally be captured and diffed against a
+  frozen one (the snapshot we wished we'd saved when vim worked once on 0.6.12). Persists to
+  `localStorage aidt-vimsnap`, copies to the clipboard, and toasts the verdict immediately.
+- Context: the "0.6.18 resolved it" claim was premature. On-device isolation showed input works
+  and the process is alive (`:wq` saves), but typed text never appears; all runtime toggles
+  (`wgl`/`flat`/`alt`), both engines, and byte-identical builds still froze — so the remaining
+  bug is in the **present layer** and environment-dependent. See
+  `docs/2026-12-19-vim-freeze-REOPENED-present-layer.md`. This release adds the instrument to
+  pin down which side of the render→present boundary it sits on. No behavior change otherwise.
+
 ## [0.6.18] - 2026-12-19
 
 ### Fixed (the vim freeze — real root cause #2: a render stall)

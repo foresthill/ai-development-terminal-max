@@ -336,6 +336,140 @@ export async function copyDebugLog(): Promise<string> {
   return `copied ${traceLines} trace + ${dumpLines} dump lines`;
 }
 
+/// One-button vim-freeze SNAPSHOT (Alt+Shift+P) — the "save this exact frozen moment"
+/// capture, built for the 2026-12-19 present-layer investigation. It does two jobs the
+/// older dumps don't:
+///
+///  1. DECISIVE VERDICT. `dumpLayerBuffer` reports how many buffer rows and DOM rows are
+///     non-empty, but not whether they hold the SAME text. This compares the live xterm
+///     buffer to the painted `.xterm-rows` DOM row-by-row and judges:
+///       • DOM == buffer  → the pixels ARE computed into the visible DOM but the screen
+///         is stale → "painted but NOT PRESENTED" = a compositor/present bug (fix must
+///         force the compositor, not xterm).
+///       • DOM != buffer  → xterm isn't painting the visible element → a render-target
+///         bug in our code (fixable in-app).
+///     This is the single question the whole saga hinges on, answered on a key press.
+///
+///  2. PERMANENT CROSS-SECTION. Records the full runtime state (engine, renderer, GPU
+///     string, display/DPR, window+terminal counts, memory, uptime, every toggle) so a
+///     RARE WORKING frame can finally be captured and diffed against a frozen one — the
+///     snapshot the user wished they'd saved when vim worked once on 0.6.12.
+///
+/// Persists to localStorage `aidt-vimsnap`, copies to the clipboard (Tauri, then
+/// navigator fallback), and returns a one-line verdict for a toast so the answer is
+/// visible immediately, even before pasting the full dump.
+export async function captureVimSnapshot(layer: Layer | null): Promise<string> {
+  const lines: string[] = [`=== aidt vim snapshot ${new Date().toISOString()} ===`];
+  const lsg = (k: string): string => {
+    try {
+      return localStorage.getItem(k) ?? "";
+    } catch {
+      return "?";
+    }
+  };
+
+  // ---- environment cross-section ----
+  const anyNav = navigator as unknown as {
+    userAgentData?: unknown;
+    deviceMemory?: number;
+    hardwareConcurrency?: number;
+  };
+  const isChromium = !!anyNav.userAgentData || typeof (window as unknown as { chrome?: unknown }).chrome === "object";
+  const ua = navigator.userAgent || "";
+  const ver = (re: RegExp): string => {
+    const m = ua.match(re);
+    return m ? " " + m[1] : "";
+  };
+  const engine = isChromium ? `CEF/Chromium${ver(/(?:Chrome|Chromium)\/(\d+)/i)}` : `WKWebView${ver(/Version\/(\d+)/)}`;
+  const webgl = lsg("aidt-webgl") === "1";
+  // GPU renderer string, via a throwaway WebGL context (independent of the terminal renderer).
+  let gpu = "?";
+  try {
+    const c = document.createElement("canvas");
+    const gl = (c.getContext("webgl") || c.getContext("experimental-webgl")) as WebGLRenderingContext | null;
+    if (gl) {
+      const ext = gl.getExtension("WEBGL_debug_renderer_info") as { UNMASKED_RENDERER_WEBGL: number } | null;
+      gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
+    }
+  } catch {
+    /* no webgl context */
+  }
+  const perfMem = (performance as unknown as { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
+  const terminals = document.querySelectorAll(".layer-terminal").length;
+  const layersAll = document.querySelectorAll(".layer").length;
+  lines.push(
+    `engine=${engine}`,
+    `renderer=${webgl ? "WebGL" : "DOM"} flat=${document.documentElement.classList.contains("aidt-flat-term") ? 1 : 0} alt=${lsg("aidt-altscreen-compat") === "1" ? 1 : 0}`,
+    `gpu=${gpu}`,
+    `display=${screen.width}x${screen.height} dpr=${window.devicePixelRatio} win=${window.innerWidth}x${window.innerHeight} visibility=${document.visibilityState}`,
+    `cpu=${anyNav.hardwareConcurrency ?? "?"} deviceMemory=${anyNav.deviceMemory ?? "?"}GB${perfMem ? ` jsHeap=${(perfMem.usedJSHeapSize / 1048576) | 0}/${(perfMem.jsHeapSizeLimit / 1048576) | 0}MB` : ""}`,
+    `uptimeMs=${Math.round(performance.now())} terminals=${terminals} layers=${layersAll}`,
+    `toggles: wgl=${lsg("aidt-webgl") || "0"} flat=${lsg("aidt-flat-term") || "0"} alt=${lsg("aidt-altscreen-compat") || "0"} hud=${lsg("aidt-render-hud") || "0"} theme=${lsg("aidt-theme") || "default"}`,
+  );
+
+  // ---- decisive buffer↔DOM content comparison ----
+  let verdict = "no focused terminal (focus a frozen vim and retry)";
+  if (layer && layer.term) {
+    const term = layer.term;
+    const buf = term.buffer.active;
+    const rows = term.rows;
+    const el = (term as unknown as { element?: HTMLElement }).element;
+    const domKids = el ? Array.from(el.querySelectorAll(".xterm-rows > *")) : [];
+    const norm = (s: string): string => s.replace(/\s+$/g, "");
+    let matched = 0;
+    let compared = 0;
+    const mism: string[] = [];
+    for (let y = 0; y < rows; y++) {
+      const bl = buf.getLine(buf.viewportY + y);
+      const bt = norm(bl ? bl.translateToString(true) : "");
+      const dt = norm(domKids[y]?.textContent ?? "");
+      if (!bt && !dt) continue;
+      compared++;
+      if (bt === dt) matched++;
+      else if (mism.length < 8) mism.push(`row${String(y).padStart(2)}: buf=«${bt.slice(0, 64)}» dom=«${dt.slice(0, 64)}»`);
+    }
+    verdict = webgl
+      ? "renderer=WebGL — DOM-text probe N/A (canvas); switch to DOM renderer to compare"
+      : compared === 0
+        ? "INCONCLUSIVE (buffer & DOM both empty — type in vim, then snapshot)"
+        : matched === compared
+          ? "DOM == BUFFER → painted but NOT PRESENTED (compositor/present bug)"
+          : matched >= compared * 0.6
+            ? `BORDERLINE (${matched}/${compared} rows match) — recheck`
+            : `DOM != BUFFER (${matched}/${compared} match) → NOT PAINTED to visible DOM (render-target bug, fixable in-app)`;
+    lines.push(
+      "",
+      `buffer: type=${buf.type} ${term.cols}x${rows} cursor=${buf.cursorX},${buf.cursorY}`,
+      `MATCH: ${matched}/${compared} visible rows identical (buffer vs painted DOM)`,
+      `VERDICT: ${verdict}`,
+    );
+    if (mism.length) lines.push("--- mismatched rows ---", ...mism);
+    lines.push("", "--- full buffer/DOM dump ---", dumpLayerBuffer(layer));
+  } else {
+    lines.push("", `VERDICT: ${verdict}`);
+  }
+
+  const body = lines.join("\n");
+  try {
+    localStorage.setItem("aidt-vimsnap", body);
+  } catch {
+    /* storage blocked */
+  }
+  let copied = false;
+  try {
+    await writeText(body);
+    copied = true;
+  } catch {
+    try {
+      await navigator.clipboard.writeText(body);
+      copied = true;
+    } catch {
+      /* no clipboard — localStorage copy stands */
+    }
+  }
+  return `${copied ? "copied✓" : "saved"} — ${verdict}`;
+}
+
 // ---- Render-stall watchdog (the vim-freeze fix) ----
 // CONFIRMED on-device (0.6.16 HUD): during a vim freeze, pty bytes keep ARRIVING (data is
 // written into xterm) but the renderer never runs — `pty in` ▶ while `render` stays ⏸. So

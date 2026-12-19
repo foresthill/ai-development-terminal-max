@@ -18,6 +18,7 @@ import {
   dumpLayerBuffer,
   copyDebugLog,
   cycleRecomposite,
+  captureVimSnapshot,
 } from "./agent";
 import { Project } from "./project";
 import { elementColor, cycleElement, type Element, type Spin } from "./elements";
@@ -1385,6 +1386,18 @@ export class App {
       e.preventDefault();
       e.stopPropagation();
       toast(`recomposite: ${cycleRecomposite()}`);
+      return;
+    }
+    // Alt+Shift+P: capture the vim-freeze SNAPSHOT — buffer↔DOM content verdict + full
+    // environment cross-section — to the clipboard. The one-button "save this exact
+    // frozen (or working!) moment" so a lucky frame is never lost again. Intercepted
+    // before the handler map so plain Alt+P (switch project) is untouched.
+    if (e.shiftKey && e.code === "KeyP") {
+      e.preventDefault();
+      e.stopPropagation();
+      const a = this.agents[this.focused];
+      const f = a?.layers[a.active];
+      void captureVimSnapshot(f?.kind === "terminal" ? f : null).then((s) => toast(`snap: ${s}`));
       return;
     }
     const handlers: Record<string, () => void> = {
