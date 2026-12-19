@@ -2,7 +2,12 @@
 
 **Date:** 2026-12-18
 **Fixed in:** v0.6.12 (`src-tauri/src/pty.rs`)
-**Status:** ✅ Confirmed on-device — `vi` renders and responds on macOS (Apple Silicon + Intel).
+**Status:** ⚠️ PARTIAL — the PTY fix here is real and still needed, but the "vim works" claim
+was premature. vim froze again later. See **`2026-12-19-vim-freeze-REOPENED-present-layer.md`**:
+the freeze is now decomposed into three layers (PTY / xterm-render / present), of which this
+doc fixed only the first. A third bug — Chromium not *presenting* alt-screen frames on macOS —
+remains UNRESOLVED and is environment-dependent (byte-identical builds differ). Read the
+reopened doc before trusting anything below as "done".
 
 This is the resolution of the ~2-month "full-screen TUIs freeze on macOS" saga. It supersedes
 the webview/compositor diagnosis in the earlier docs (kept for history):

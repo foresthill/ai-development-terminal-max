@@ -77,6 +77,26 @@ app.ts before that follow-up lands** — put new concerns in their own module.
 
 ## vim / full-screen TUIs — read before touching the terminal renderer
 
+> **⛔ UPDATE 2026-12-19 — "RESOLVED" was WRONG; the freeze is RE-OPENED. Full record:
+> `docs/2026-12-19-vim-freeze-REOPENED-present-layer.md`.** The 2-month symptom finally split
+> into **three independent layers, each its own bug**: (A) **PTY** stopped reading a live child
+> — fixed 0.6.12 (`pty.rs`); (B) **xterm render** paused by the IntersectionObserver — masked
+> by a watchdog 0.6.18 (`agent.ts`, un-pause + `refresh()` every 250ms); (C) **present** —
+> Chromium does not push updated alt-screen frames to pixels on macOS. **(C) is UNRESOLVED.**
+> On-device isolation (0.6.18, CEF confirmed via app-named `Helper (Renderer)` process):
+> data arrives (`pty in ▶`, 725 B/s bursts) and render fires (`render ▶`), **but typed text
+> never appears on screen.** Ruled out by live test: PTY stall, xterm pause, WKWebView-specific
+> bug, engine (CEF *and* wry both froze), build/lock/CI (0.6.15 byte-identical to 0.6.12 and
+> still froze), CSS compositing (`flat=1`), DOM↔WebGL (`wgl=1`), alt-screen (`alt=1`) — **all
+> three Labs toggles ON + restart still froze.** So (C) is engine- and build-independent and
+> **non-deterministic across identical builds → environmental** (correlates with 8–11 windows +
+> many agents, WindowServer ~38% CPU). It is NOT fixable by a runtime setting. The one open
+> code lead: render stays pinned to ~watchdog rate (1–3/s) under a redraw burst, i.e. the
+> natural render loop is still suppressed — a future fix should stop `_isPaused` at the source,
+> shipped and verified on-device, never a blind build. Pragmatic stance: nano/shells/agents all
+> work; only alt-screen TUIs (vim/less/htop) fail to present; realistic editing path is an
+> external terminal / normal editor. Everything below predates this and over-claims "solved".
+
 > **⚠️ UPDATE 2026-12-18 (0.6.15) — the engine conclusion below is now in DOUBT.** vim froze
 > again on 0.6.13 (wry) AND 0.6.14 (CEF) although their source was byte-identical to the
 > working 0.6.12. The real difference was **`Cargo.lock` drift**: regenerating the lock (remove
