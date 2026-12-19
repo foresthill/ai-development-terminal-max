@@ -449,6 +449,13 @@ export async function captureVimSnapshot(layer: Layer | null): Promise<string> {
     lines.push("", `VERDICT: ${verdict}`);
   }
 
+  lines.push("", "=== all terminals (now) ===", allTerminalsStatus());
+  lines.push(
+    "",
+    `=== auto-capture ring (last ${snapRing.length} samples @4s, oldest first) ===`,
+    snapRing.join("\n\n") || "(ring empty — just started)",
+  );
+
   const body = lines.join("\n");
   try {
     localStorage.setItem("aidt-vimsnap", body);
@@ -470,6 +477,83 @@ export async function captureVimSnapshot(layer: Layer | null): Promise<string> {
   return `${copied ? "copied✓" : "saved"} — ${verdict}`;
 }
 
+// ---- continuous auto-capture (so a fleeting WORKING frame is never missed) ----
+// The user can't press the snapshot key fast enough: the numbers reset before they
+// catch the moment ("すぐ0に戻るので記録できてない"). So the app samples on its own
+// every 4s and keeps a rolling ring of the last 20 all-terminal cross-sections. After a
+// working→frozen transition, Alt+Shift+P copies the whole ring, giving BOTH a working
+// and a frozen snapshot to diff — the capture the user wished they'd had on 0.6.12. Each
+// sample lists EVERY terminal (screen position + buffer↔DOM match), which also reveals
+// whether the freeze is positional (e.g. only non-top-left windows) or global.
+const snapRing: string[] = [];
+const SNAP_RING_MAX = 20;
+let snapTimer: number | null = null;
+
+/// Compact per-terminal line: screen position, buffer type, how many buffer rows have
+/// content, how many DOM rows exist, and how many visible rows match between the painted
+/// DOM and the live buffer. `match=N/N` with content present = painted-but-not-presented.
+function termMatchLine(term: Terminal, el: HTMLElement): string {
+  const buf = term.buffer.active;
+  const rows = term.rows;
+  const domKids = Array.from(el.querySelectorAll(".xterm-rows > *"));
+  const norm = (s: string): string => s.replace(/\s+$/g, "");
+  let matched = 0;
+  let compared = 0;
+  let bufNon = 0;
+  for (let y = 0; y < rows; y++) {
+    const bl = buf.getLine(buf.viewportY + y);
+    const bt = norm(bl ? bl.translateToString(true) : "");
+    const dt = norm(domKids[y]?.textContent ?? "");
+    if (bt) bufNon++;
+    if (!bt && !dt) continue;
+    compared++;
+    if (bt === dt) matched++;
+  }
+  const rect = el.getBoundingClientRect();
+  const front = el.classList.contains("front") ? " FRONT" : "";
+  return `@${Math.round(rect.left)},${Math.round(rect.top)} ${buf.type} buf=${bufNon} dom=${domKids.length} match=${matched}/${compared}${front}`;
+}
+
+/// One env line + one line per live terminal — the all-windows cross-section used by both
+/// the auto-capture ring and the on-demand Alt+Shift+P snapshot.
+function allTerminalsStatus(): string {
+  const lsg = (k: string): string => {
+    try {
+      return localStorage.getItem(k) ?? "";
+    } catch {
+      return "?";
+    }
+  };
+  const out: string[] = [
+    `[${new Date().toLocaleTimeString()}] renderer=${lsg("aidt-webgl") === "1" ? "WebGL" : "DOM"} flat=${lsg("aidt-flat-term") || "0"} alt=${lsg("aidt-altscreen-compat") || "0"} uptime=${Math.round(performance.now() / 1000)}s terminals=${watchedTerms.size}`,
+  ];
+  let i = 0;
+  for (const w of watchedTerms) {
+    if (!document.body.contains(w.el)) continue;
+    try {
+      out.push(`  t${String(i).padStart(2)} ${termMatchLine(w.term, w.el)}`);
+    } catch {
+      out.push(`  t${String(i).padStart(2)} (read error)`);
+    }
+    i++;
+  }
+  return out.join("\n");
+}
+
+/// Start the 4s auto-capture ring. Idempotent; begins when the first terminal is created.
+function startAutoSnap(): void {
+  if (snapTimer !== null || typeof window === "undefined") return;
+  snapTimer = window.setInterval(() => {
+    try {
+      snapRing.push(allTerminalsStatus());
+      while (snapRing.length > SNAP_RING_MAX) snapRing.shift();
+      localStorage.setItem("aidt-vimsnap-ring", snapRing.join("\n\n"));
+    } catch {
+      /* storage blocked or transient read error — skip this sample */
+    }
+  }, 4000);
+}
+
 // ---- Render-stall watchdog (the vim-freeze fix) ----
 // CONFIRMED on-device (0.6.16 HUD): during a vim freeze, pty bytes keep ARRIVING (data is
 // written into xterm) but the renderer never runs — `pty in` ▶ while `render` stays ⏸. So
@@ -487,6 +571,7 @@ const watchedTerms = new Set<WatchedTerm>();
 let watchdogTimer: number | null = null;
 
 function startRenderWatchdog(): void {
+  startAutoSnap(); // continuous all-terminal capture shares the watchdog's lifecycle
   if (watchdogTimer !== null || typeof window === "undefined") return;
   watchdogTimer = window.setInterval(() => {
     for (const w of watchedTerms) {

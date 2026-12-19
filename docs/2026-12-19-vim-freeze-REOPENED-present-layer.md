@@ -43,6 +43,40 @@ All tested on-device, CEF confirmed, vim open, typing `HELLO`:
 **All three Labs toggles ON simultaneously (`wgl=1 flat=1 alt=1`) + restart: still frozen.**
 So Bug C is not fixable by any current runtime setting.
 
+## DECISIVE READING (0.6.19 `Alt+Shift+P`, on-device) — Bug C located
+
+On a focused frozen vim, **default config** (`renderer=DOM flat=0 alt=0`, `buffer type=alternate`
+— the real alt-screen bug), the snapshot reported:
+
+```
+MATCH: 36/36 visible rows identical (buffer vs painted DOM)
+VERDICT: DOM == BUFFER → painted but NOT PRESENTED (compositor/present bug)
+buf alternate nonEmpty=36/49 | DOM rows=49 nonEmpty=36
+```
+
+**Every visible row of the painted `.xterm-rows` DOM is byte-identical to the live xterm
+buffer.** So xterm renders the current vim screen into the DOM perfectly; the screen is stale
+only because the macOS/Chromium compositor does not *present* that correct DOM. **Bug C is a
+compositor present bug; our render code is innocent.** Confirmed further:
+- Input works, process alive (`:wq` saves) — only the display is stale.
+- All 10 `Alt+Shift+V` CSS repaint nudges (opacity/transform/filter/will-change/**display
+  reflow**/layer variants/de-promote/no-clip) + window resize/minimize/app-switch fail to force
+  a present. A surface-level DOM/CSS nudge cannot reach it — the stale thing is the compositor's
+  cached surface, below the DOM.
+- Reported "全滅": multiple/all terminal windows affected together (while the HUD/toasts — plain
+  overlay DOM — keep painting), pointing at the webview's terminal compositing, not one element.
+
+Environment captured at the frozen moment (0.6.19 snapshot): `gpu=ANGLE Metal Renderer: Apple M3
+Pro`, `dpr=2 display=1512x982` (built-in Retina, no external monitor), `terminals=18`,
+`jsHeap=11/4192MB` (no memory pressure), `uptimeMs≈36s` (not a long-uptime effect).
+
+### Next instrument (0.6.20): continuous auto-capture
+The user cannot catch the moment by hand (numbers reset before the key press). 0.6.20 samples
+all-terminal status every 4s into a 20-deep ring (`aidt-vimsnap-ring`); `Alt+Shift+P` copies the
+ring, so a WORKING frame and a FROZEN frame can finally be diffed to find the environmental
+trigger. Each sample lists every terminal's position + buffer↔DOM match → shows positional vs
+global. The HUD was also fixed to follow the focused terminal (it only read the top-left window).
+
 ## What Bug C most likely IS
 
 - **Engine-independent** (both CEF and wry fail) → not a WebKit-specific issue.

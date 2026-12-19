@@ -4,6 +4,31 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.20] - 2026-12-19
+
+### Added (vim-freeze — continuous auto-capture, so the fleeting frame is never missed)
+- **The decisive reading landed on 0.6.19:** on a focused frozen vim, default config (DOM
+  renderer, true alt-screen, all toggles off), `Alt+Shift+P` reported **`MATCH: 36/36 visible
+  rows identical` → `DOM == BUFFER → painted but NOT PRESENTED`.** The painted DOM holds the
+  correct, current vim screen; macOS/Chromium simply isn't presenting it. xterm/our render code
+  is innocent — this is a **compositor present bug**. All 10 `Alt+Shift+V` CSS repaint nudges
+  (incl. display-reflow) + window resize/minimize/app-switch fail to force a present, so a
+  surface-level DOM/CSS nudge cannot reach it.
+- **Auto-capture ring.** The user can't press the snapshot key fast enough — the numbers reset
+  before the moment is caught. So the app now samples **every 4s on its own** and keeps a rolling
+  ring of the last 20 **all-terminal** cross-sections (each: screen position + buffer↔DOM match
+  per terminal), persisted to `localStorage aidt-vimsnap-ring`. After a working→frozen
+  transition, `Alt+Shift+P` copies the whole ring — finally giving **both a working and a frozen
+  snapshot to diff** (the capture we wished we'd had when vim worked once on 0.6.12). Listing
+  every terminal also reveals whether the freeze is **positional** (e.g. only non-top-left
+  windows) or **global**.
+- **HUD now follows the focused terminal.** The render HUD read only the first `.layer-terminal.front`
+  in DOM order (always the top-left window), so it looked "stuck on the top-left" when any other
+  window was focused — a measurement artifact, not evidence. It now reads the terminal that holds
+  keyboard focus (falling back to the first front terminal).
+- No behavior change to terminals/agents; diagnostics only. tsc + 102 tests + vite build green.
+- Full record: `docs/2026-12-19-vim-freeze-REOPENED-present-layer.md`.
+
 ## [0.6.19] - 2026-12-19
 
 ### Added (vim-freeze diagnostic — the decisive probe + permanent snapshot)

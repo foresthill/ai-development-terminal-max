@@ -72,7 +72,16 @@ const ls = (k: string): string => {
     return "?";
   }
 };
-const frontTerm = () => document.querySelector<HTMLElement>(".layer-terminal.front");
+// The HUD should track the terminal the user is actually looking at, not a fixed corner.
+// `document.querySelector(".layer-terminal.front")` returns the FIRST front terminal in DOM
+// order — always the top-left window — so the HUD looked "stuck on the top-left window" when
+// any other window was focused. Prefer the terminal that currently holds keyboard focus (its
+// xterm helper-textarea is the activeElement), and fall back to the first front terminal.
+const frontTerm = (): HTMLElement | null => {
+  const ae = document.activeElement as HTMLElement | null;
+  const focused = ae?.closest?.(".layer-terminal") as HTMLElement | null;
+  return focused ?? document.querySelector<HTMLElement>(".layer-terminal.front");
+};
 
 /// Copy the recent HUD history to the clipboard (click the HUD). Tauri's clipboard is
 /// more reliable than navigator.clipboard in the webview; fall back if unavailable.
