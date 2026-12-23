@@ -29,6 +29,17 @@ CEF でしか再現しない表示系は Linux クラウドで検証不可 → �
 
 ## 新規要望（段階2のあとで・順次）
 
+- [ ] **汎用多窓コックピット（窓の中身を Claude Code 端末に限定しない）**：窓機構（Agent＝窓・
+      グリッド/黄金角スパイラル）は既に多窓前提。足りないのは「窓の中身を**本物のブラウザ**にする」
+      点だけ。現状のブラウザ層は iframe で、X-Frame-Options で多くのサイト（Google/X/各種SaaS）が
+      埋め込み拒否 → 実ブラウザ多窓が弱い（CDP 層 `addCdpBrowserLayer`/⌥⇧B は実験的）。
+      - **方針**：**Electron 移行とセットで**設計する。Electron なら `<webview>`/`WebContentsView` で
+        実 Chromium ビューを何枚でもタイルでき、iframe の埋め込み制限を受けない。「Claude端末＋実ブラウザ
+        ＋他CLI/ツール」を混在させる汎用ワークスペース化が自然。Tauri に後付けするより移行時に織り込む方が安い。
+      - 2026-12-23 ユーザー要望（「claude desktop みたいにブラウザを複数開きたい、今は Claude Code のみ」）。
+      - ※ Electron 移行自体は vim present バグ（`docs/2026-12-19-vim-freeze-REOPENED-present-layer.md`）の
+        本線解。多窓ブラウザ要望はその**2つ目の後押し理由**（systemwebview の多窓が両方で弱い）。
+
 - [ ] **MCP 読み取りサーバー（アプリ状態を他アプリ/AIから観測可能に）**：アプリ自身を MCP サーバーにして、
       他の MCP クライアント（Claude Desktop 等）から「いま全エージェントが何をしているか」を読めるように。
       - **方式**：Rust バックエンドに `rmcp`（公式 Rust SDK）で MCP サーバーを同居。常駐GUIなので
