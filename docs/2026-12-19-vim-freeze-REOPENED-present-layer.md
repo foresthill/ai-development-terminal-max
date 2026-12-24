@@ -113,3 +113,12 @@ Until Bug C is reproduced deterministically, the realistic answer for editing fi
 external terminal / the user's normal editor (the in-app editor exists but is not preferred).
 Keep the HUD, watchdog, and Labs toggles in place — they are the instruments that produced
 this isolation.
+
+## 2026-12-24: Alt+Shift+F (detach and reattach) did not help
+
+On-device, 0.6.21, CEF: the toast confirmed the rebuild ran, but the vim screen still did not
+update. This weakens the "one stale compositor layer" idea and is compatible with a stale xterm
+buffer; it proves neither. Still missing: the buffer contents AFTER typing. On 0.6.21 that needs
+no new build: open `/tmp/test.txt` in vi, type `iHELLO`, press Alt+Shift+P (stores the full
+buffer dump), then Alt+Shift+C (copies it). HELLO absent from the buffer rows means the fault is
+upstream of rendering; HELLO present in both buffer and DOM rows means it is downstream.
