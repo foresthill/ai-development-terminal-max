@@ -35,7 +35,7 @@ stop
 # Run 2: as if CEF had been used since, with another workspace, language and saved setting.
 ws NEWSPACE "$HOME/smoke"
 echo '{"storeId":"from-cef","settings":{"aidt-lang":"ja","aidt-editor-vim":"1"}}' > "$D/settings.json"
-echo 'if [ "$PWD" = "$HOME/smoke" ] && [ -z "$SMOKED" ]; then export SMOKED=1; vi -n -c "call timer_start(12000, {-> feedkeys(\"iHELLO\")})" smoke.txt; fi' >> "$HOME/.zshrc"
+echo 'if [ "$PWD" = "$HOME/smoke" ] && [ -z "$SMOKED" ]; then export SMOKED=1; vi -c "call timer_start(12000, {-> feedkeys(\"iHELLO\")})" smoke.txt; fi' >> "$HOME/.zshrc"
 start; sleep 10
 B=$(shot 2-before); sleep 14; A=$(shot 3-after)
 note "run 2 before typing: ${B:0:500}"; note "run 2 after typing: ${A:0:500}"

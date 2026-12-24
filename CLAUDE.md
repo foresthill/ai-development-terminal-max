@@ -97,7 +97,9 @@ app.ts before that follow-up lands** — put new concerns in their own module.
 > again, read "uncaught errors" in the Alt+Shift+P output before theorising. **0.7.0 drops
 > CEF: macOS uses wry (system webview) like the other platforms.** A wry trial build showed typed
 > text in vi on the user's Mac with 9 windows, and `macos-smoke.yml` checks it on a real screen for
-> every `release/**` branch. The render watchdog's need is untested.
+> every `release/**` branch. 0.7.0 itself was confirmed on the user's Mac 2026-12-25
+> (9 windows, typed text in vi). Those Mac checks all used `vi -n`; replaying real vim output shows swap
+> makes no difference (see docs/knowledge), but plain `vi` on the Mac is not recorded yet. The render watchdog's need is untested.
 > Lessons: test the MINIFIED bundle, and check that typed text is in the buffer first.
 
 > **⛔ UPDATE 2026-12-19 — "RESOLVED" was WRONG; the freeze is RE-OPENED. Full record:
