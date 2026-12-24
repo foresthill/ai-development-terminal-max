@@ -70,6 +70,13 @@ app.ts before that follow-up lands** — put new concerns in their own module.
 
 ## Conventions
 
+- **Keep what we learn (user rule).** Reusable lessons go in `docs/knowledge/`, one topic per file, in
+  Japanese, ready for the user's Obsidian Digital Garden / note. Rules are in its README: separate
+  verified from inferred, no client names or personal paths, never set `dg-publish: true` yourself.
+- **CI is free but not instant.** The repo is public, so standard runners are free (Free plan: 20 jobs at
+  once, 5 on macOS; checked 2026-12-24). A macOS job "cancelled" with no steps and "not acquired by
+  Runner" is a capacity problem: re-run the failed job, do not touch code. Reproduce locally first and
+  pass `macos-smoke` on a `release/**` branch before asking for a tag; do not ship guesses as releases.
 - Verify flag/setting/permission claims against official docs before asserting (user rule). Deny-list syntax + permission modes are sourced from code.claude.com/docs.
 - `guard.ts` presets are **opinions**, configurable in Settings — keep the tool neutral so it stays OSS-friendly. Do not hardcode personal policy in Rust.
 - `write_guardrails` must never clobber a user-authored `.claude/settings.local.json` (only files tagged `"_aidt": true`), and skips the home dir.
