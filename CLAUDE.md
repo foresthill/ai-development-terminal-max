@@ -98,7 +98,8 @@ app.ts before that follow-up lands** — put new concerns in their own module.
 > CEF: macOS uses wry (system webview) like the other platforms.** A wry trial build showed typed
 > text in vi on the user's Mac with 9 windows, and `macos-smoke.yml` checks it on a real screen for
 > every `release/**` branch. 0.7.0 itself was confirmed on the user's Mac 2026-12-25
-> (9 windows, typed text in vi). Plain `vi` (with a swap file) works there too, and replaying real vim
+> (9 windows, typed text in vi). Plain `vi` works there too, also after
+> `pkill -9` and the swap warning screen, and replaying real vim
 > output shows swap makes no difference (see docs/knowledge). The render watchdog's need is untested.
 > Lessons: test the MINIFIED bundle, and check that typed text is in the buffer first.
 
