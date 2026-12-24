@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.23] - 2026-12-24
+
+### Added
+- Settings (theme, language, saved projects, save slots, Labs) are mirrored to
+  `~/.aidt/settings.json`. Prepares for 0.7.0, which drops CEF on macOS: the webview's own
+  storage changes with the engine, and the app now carries settings over in either direction.
+
 ## [0.6.22] - 2026-12-24
 
 ### Fixed (vim freeze: xterm's parser crashed in minified builds)

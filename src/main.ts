@@ -9,6 +9,7 @@ import { initCanonicalStore } from "./memory";
 import { harvestSessions } from "./claude-sessions";
 import { initFlatTermFromStorage, initRenderHudFromStorage, installErrorLog } from "./vim-debug";
 import { installAlwaysVisibleXterm } from "./xterm-visibility";
+import { initSettingsMirror } from "./settings-mirror";
 
 // xterm render-pause fix: must run before ANY terminal/IntersectionObserver is created.
 // Keeps vim's in-place redraws from being dropped when the observer misreports an on-screen
@@ -19,6 +20,8 @@ installAlwaysVisibleXterm();
 // `alt_screen_broken` command returns true only on an affected host (macOS 26 release);
 // elsewhere full-screen TUIs keep the normal alt-screen. See terminal-guards.ts.
 async function boot() {
+  // First: bring settings over if the webview engine changed since the last run.
+  await initSettingsMirror((await invoke<string>("platform_os").catch(() => "")) === "macos");
   applyStatic();
   // vim-freeze experiment prefs (flatten compositing + render HUD): pure-DOM, read from
   // localStorage. Apply flatten before the first terminal mounts so the root class is set.
