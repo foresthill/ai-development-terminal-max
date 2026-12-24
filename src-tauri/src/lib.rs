@@ -10,18 +10,8 @@ mod sys;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Tauri 3: pick the webview runtime per platform. macOS → CEF (Chromium) to fix
-    // wry#1848 (vim freeze on macOS 26); everything else → wry (system webview).
-    // secret_storage(Mock): the app's own CEF uses Chromium "Safe Storage", whose default
-    // (Auto) hits the macOS Keychain in release builds → a "Chromium Safe Storage" password
-    // prompt on every launch. Mock never touches the OS store, so no prompt. We don't rely
-    // on CEF persisting cookies/passwords (the webview is just our local UI), so losing that
-    // encrypted-at-rest store is fine. (Doc: v3.tauri.app/develop/cef — SecretStorage::Mock.)
-    #[cfg(target_os = "macos")]
-    let base = tauri::Builder::default().runtime(
-        tauri_runtime_cef::Cef::default().secret_storage(tauri_runtime_cef::SecretStorage::Mock),
-    );
-    #[cfg(not(target_os = "macos"))]
+    // The system webview on every platform. CEF was dropped from macOS in 0.7.0: the vim freeze
+    // it was meant to fix came from the minified xterm bundle, not the webview (CLAUDE.md).
     let base = tauri::Builder::default().runtime(tauri_runtime_wry::Wry::default());
 
     #[allow(unused_mut)]

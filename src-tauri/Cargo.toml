@@ -1,6 +1,6 @@
 [package]
 name = "ai-dev-terminal"
-version = "0.6.23"
+version = "0.7.0"
 description = "AI Development Terminal MAX - parallel Claude Code multiplexer"
 authors = ["foresthill"]
 license = "MIT"
@@ -10,12 +10,6 @@ edition = "2021"
 name = "ai_dev_terminal_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
-# CEF migration (feature/cef-mac): Tauri 3.0-alpha. macOS uses the CEF (Chromium)
-# runtime to fix the WKWebView macOS-26 compositor bug (wry#1848, vim freeze);
-# Windows/Linux keep wry. See docs/2026-11-12-cef-migration-plan.md.
-# NOTE: all versions here are UNVERIFIED on-device — Tauri 3 is alpha and this can't
-# be built on the Linux cloud (needs macOS + CMake/Ninja + ~1GB CEF). Expect to pin
-# exact alpha versions after the first `cargo tauri dev` on macOS.
 [build-dependencies]
 tauri-build = { version = "3.0.0-alpha", features = [] }
 
@@ -39,12 +33,8 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 # Default features only ("handshake"); no TLS feature, since the CDP endpoint is plain ws://.
 tungstenite = "0.24"
 
-# Webview runtime, chosen per platform (Tauri 3 selects the runtime via a crate, not a
-# Cargo feature). macOS → CEF (Chromium); everything else → wry (system webview).
-[target.'cfg(target_os = "macos")'.dependencies]
-tauri-runtime-cef = "3.0.0-alpha"
-
-[target.'cfg(not(target_os = "macos"))'.dependencies]
+# Webview runtime: wry (the system webview) on every platform. macOS shipped CEF from 0.3 to
+# 0.6.23 for a vim freeze that was really a minified-xterm bug (fixed in 0.6.22, CLAUDE.md).
 tauri-runtime-wry = "3.0.0-alpha"
 
 # Auto-update (desktop only): check GitHub Releases' latest.json, download the

@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-24
+
+### Changed
+- **macOS no longer bundles Chromium (CEF); it uses the system webview.** The trial build's dmg
+  was about 6 MB instead of about 151 MB. CEF had been added for the vim freeze, which came from
+  the minified xterm bundle and was fixed in 0.6.22.
+- Settings and window layout carry over from 0.6.23. Updating straight from 0.6.22 or older keeps
+  the window layout, but theme, language, saved projects and save slots may be out of date.
+
 ## [0.6.23] - 2026-12-24
 
 ### Added

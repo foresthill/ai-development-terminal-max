@@ -4,7 +4,7 @@
 // see docs/updater-setup.md. Safe to call before that's set up: check() just fails
 // and a silent check swallows it.
 //
-// The macOS build is ~150MB (bundled Chromium/CEF), so the download is NOT instant.
+// The download is not instant (up to 0.6.x the macOS build was ~150MB).
 // Without feedback it looks frozen — the user saw a restart "do nothing, get lost and
 // quit". So the download now shows a live progress bar (bytes + %), and any error
 // AFTER the user confirmed is always surfaced (never swallowed by `silent`).
