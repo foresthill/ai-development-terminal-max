@@ -140,3 +140,9 @@ Reproduction (Linux, headless Chromium, app's Vite config):
 This explains why every renderer and compositor fix failed, why both engines froze, why
 byte-identical builds did too, and why dev builds looked fine. It does not yet explain the one
 session where vim worked. On-device confirmation with 0.6.22 is pending.
+
+### On-device result, 0.6.22 (2026-12-24)
+
+On the affected Mac, 9 windows open: `i` showed `-- INSERT --` and typing showed `HELLO` with the
+cursor after it. First success since the one unexplained session on 0.6.12, so repeat use (app
+restart, other windows, real files) should be checked before calling it closed.

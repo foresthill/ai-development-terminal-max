@@ -77,15 +77,17 @@ app.ts before that follow-up lands** — put new concerns in their own module.
 
 ## vim / full-screen TUIs — read before touching the terminal renderer
 
-> **ROOT CAUSE CANDIDATE 2026-12-24 (0.6.22) - read this first; it supersedes everything below.**
+> **FIX WORKS ON THE USER'S MAC 2026-12-24 (0.6.22) - read this first; it supersedes everything below.**
+> Typed HELLO and `-- INSERT --` both appeared in vi (one session so far; repeat use pending).
 > On-device dump: after typing `iHELLO` the xterm BUFFER had no HELLO and the cursor was at 0,0,
 > while PTY bytes kept arriving. So the fault is xterm's parser, not the compositor, engine or
 > Tauri. Reproduced on Linux: with Vite's es2020 target, minification drops a `let` in xterm 6's
 > `requestMode`; any DECRQM query (`CSI ? Ps $ p`) throws `i is not defined` and that terminal
 > never processes output again. Fix: `build.target: "es2021"` in vite.config.ts; keep it there.
-> Guarded by `xterm-production.test.ts`. NOT yet confirmed on the user's Mac: Linux vim 9.1 did
-> not send DECRQM in our test, so that macOS vim does is inferred. If it still freezes, read
-> "uncaught errors" in the Alt+Shift+P output before theorising.
+> Guarded by `xterm-production.test.ts`. Still open: we never captured the macOS vim actually
+> sending DECRQM (Linux vim 9.1 did not), nor why vim worked once on 0.6.12. If it ever freezes
+> again, read "uncaught errors" in the Alt+Shift+P output before theorising. Whether CEF and the
+> render watchdog are still needed is now untested, not established.
 > Lessons: test the MINIFIED bundle, and check that typed text is in the buffer first.
 
 > **⛔ UPDATE 2026-12-19 — "RESOLVED" was WRONG; the freeze is RE-OPENED. Full record:
