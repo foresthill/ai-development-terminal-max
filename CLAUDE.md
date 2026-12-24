@@ -77,6 +77,15 @@ app.ts before that follow-up lands** — put new concerns in their own module.
 
 ## vim / full-screen TUIs — read before touching the terminal renderer
 
+> **CORRECTION 2026-12-24 - "DOM == BUFFER, so it is a compositor/present bug" is NOT proven.**
+> The `Alt+Shift+P` probe only compares xterm's buffer with the DOM. Nobody checked that the
+> typed text (HELLO) had reached the buffer; a stale buffer also gives a 36/36 match, and the
+> captured cursor was at 0,0. A stale buffer (PTY / parser / CSI guards) fits the evidence too,
+> including why resize, WebGL and reflow never helped. The recorded minimal CEF spike rendered
+> vim fine, so shared app code is still a suspect and "our render code is innocent" / "Electron
+> will fix it" are hypotheses. Next test: type text, then check buffer, DOM and a real
+> screenshot in that order (Electron spike, branch `electron`).
+
 > **⛔ UPDATE 2026-12-19 — "RESOLVED" was WRONG; the freeze is RE-OPENED. Full record:
 > `docs/2026-12-19-vim-freeze-REOPENED-present-layer.md`.** The 2-month symptom finally split
 > into **three independent layers, each its own bug**: (A) **PTY** stopped reading a live child

@@ -1,5 +1,14 @@
 # vim freeze on macOS — RE-OPENED (present/compositor layer, environment-dependent)
 
+> **CORRECTION 2026-12-24 - "DOM == BUFFER, so it is a compositor/present bug" is NOT proven.**
+> The `Alt+Shift+P` probe only compares xterm's buffer with the DOM. Nobody checked that the
+> typed text (HELLO) had reached the buffer; a stale buffer also gives a 36/36 match, and the
+> captured cursor was at 0,0. A stale buffer (PTY / parser / CSI guards) fits the evidence too,
+> including why resize, WebGL and reflow never helped. The recorded minimal CEF spike rendered
+> vim fine, so shared app code is still a suspect and "our render code is innocent" / "Electron
+> will fix it" are hypotheses. Next test: type text, then check buffer, DOM and a real
+> screenshot in that order (Electron spike, branch `electron`).
+
 **Date:** 2026-12-19
 **Status:** ❌ UNRESOLVED. Supersedes the "RESOLVED" claim in
 `2026-12-18-vim-freeze-RESOLVED-pty-eio.md`. The PTY fix (0.6.12) and the render-stall
