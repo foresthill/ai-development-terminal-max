@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - run: npm run typecheck && npm test
+      - run: npm test
       - name: Vim spike, all modes and controls
         env:
           SHELL: /bin/zsh

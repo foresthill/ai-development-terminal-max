@@ -1,2 +1,2 @@
 Edit this file to trigger .github/workflows/electron-spike.yml (macOS runner).
-run: 1
+run: 2
