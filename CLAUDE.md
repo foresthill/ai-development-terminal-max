@@ -20,6 +20,7 @@ arranges all projects on a golden-angle (phyllotaxis) spiral.
 | `src/projects-controller.ts` | Project + saved-bookmark lifecycle (open folder/clone, record/open/remove/rename saved) — driven by a `ProjectsCtx` of App accessors |
 | `src/render.ts` | All DOM rendering (strip, grid, depth decks, macro spiral) — stateless, driven by `RenderCtx` |
 | `src/persistence.ts` | Workspace snapshot types + localStorage save/load + `restoreProjects()` rebuild (App passes a `RestoreBuilder`) |
+| `src/settings-mirror.ts` | Mirrors UI settings to `~/.aidt/settings.json`; at startup the file wins if another webview engine wrote last |
 | `src/agent.ts` | Agent/Layer model, xterm/browser layer factories, title edit |
 | `src/project.ts` | Project model + golden-spiral geometry |
 | `src/guard.ts` | Guardrail deny-list **presets** (user policy, not baked-in) |
@@ -86,10 +87,10 @@ app.ts before that follow-up lands** — put new concerns in their own module.
 > never processes output again. Fix: `build.target: "es2021"` in vite.config.ts; keep it there.
 > Guarded by `xterm-production.test.ts`. Still open: we never captured the macOS vim actually
 > sending DECRQM (Linux vim 9.1 did not), nor why vim worked once on 0.6.12. If it ever freezes
-> again, read "uncaught errors" in the Alt+Shift+P output before theorising. CEF does not look
-> necessary: the wry trial build (`trial/macos-wry`, ~6MB dmg vs ~151MB) showed typed text in vi on
-> the user's Mac with 9 windows on 2026-12-24. Longer use, Japanese input and copy/paste are still
-> being checked, so releases stay on CEF until then. The render watchdog's need is untested.
+> again, read "uncaught errors" in the Alt+Shift+P output before theorising. **0.7.0 drops
+> CEF: macOS uses wry (system webview) like the other platforms.** A wry trial build showed typed
+> text in vi on the user's Mac with 9 windows, and `macos-smoke.yml` checks it on a real screen for
+> every `release/**` branch. The render watchdog's need is untested.
 > Lessons: test the MINIFIED bundle, and check that typed text is in the buffer first.
 
 > **⛔ UPDATE 2026-12-19 — "RESOLVED" was WRONG; the freeze is RE-OPENED. Full record:
@@ -182,7 +183,7 @@ still freezing it, masking that. Both were real; each hid the other's fix. Note 
 processes running) — trust process-level evidence over a UA string. Full journeys:
 `docs/2026-07-15-vim-debugging-journey.md`, `docs/2026-12-18-vim-freeze-RESOLVED-pty-eio.md`.
 
-**On the CEF migration (reverted 0.6.13, then RE-RESTORED 0.6.14 — CEF is required on macOS):**
+**On the CEF migration (HISTORY: CEF was removed for good in 0.7.0; the reasoning below was wrong):**
 0.6.13 reverted macOS to wry to drop ~170MB, on the assumption the fix was engine-agnostic.
 It is NOT: vim froze again on wry (0.6.13) even with the PTY fix, so CEF was restored (0.6.14).
 This was a hasty revert — shipped without first verifying vim on wry, the exact "conclude
@@ -198,7 +199,8 @@ localStorage (the workspace `aidt-workspace` = windows + agent icons + layout; `
 and the toggle keys `aidt-lang` / `aidt-webgl` / `aidt-altscreen-compat` / `aidt-flat-term` /
 `aidt-render-hud`) lives in the *webview's* data store, and CEF (Chromium) and WKWebView keep
 it in DIFFERENT directories on disk. So a CEF↔wry switch makes the app read a different box —
-e.g. 0.6.13 (wry) showed a pre-CEF workspace (old window count + reverted icons). What does NOT
+e.g. 0.6.13 (wry) showed a pre-CEF workspace (old window count + reverted icons). Since 0.6.23
+`settings-mirror.ts` handles this by importing the last writer's settings. What does NOT
 move: the memory store is a plain file at `~/.aidt/memory.db` (SQLite, see memory.rs) and
 harvested sessions come from `~/.claude/*.jsonl` — both independent of the engine, so they stay
 current. That split (localStorage reverts, `~/.aidt`+filesystem stays) is the fingerprint of an
