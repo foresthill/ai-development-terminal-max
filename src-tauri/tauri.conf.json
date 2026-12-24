@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "AI Dev Terminal MAX",
+  "productName": "AI Dev Terminal MAX Lite",
   "version": "0.6.22",
-  "identifier": "com.foresthill.aidevterminal",
+  "identifier": "com.foresthill.aidevterminal.lite",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "AI Dev Terminal MAX",
+        "title": "AI Dev Terminal MAX Lite（試験版）",
         "width": 1500,
         "height": 950,
         "minWidth": 900,
@@ -28,7 +28,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "createUpdaterArtifacts": true,
+    "createUpdaterArtifacts": false,
     "resources": {
       "en.lproj/InfoPlist.strings": "en.lproj/",
       "ja.lproj/InfoPlist.strings": "ja.lproj/"
@@ -40,14 +40,5 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
-  },
-  "plugins": {
-    "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENDRkFFM0Q5NTdDOEJBRDUKUldUVnVzaFgyZVA2ekFudEJ1cjlML3dRbGFGOUlQTUc2eHNoQjlLOWpnOGJ4VDAyeFh6VHZRUWsK",
-      "endpoints": [
-        "https://github.com/foresthill/ai-development-terminal-max/releases/latest/download/latest.json"
-      ],
-      "windows": { "installMode": "passive" }
-    }
   }
 }

@@ -13,6 +13,7 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { confirmModal, toast } from "./ui";
 import { t } from "./i18n";
 
+const TRIAL: boolean = true;
 let _busy = false;
 
 const mb = (bytes: number): string => (bytes / 1e6).toFixed(1);
@@ -64,7 +65,9 @@ function progressOverlay(title: string): {
 /// a manual check toasts the result. Once the user CONFIRMS a download, progress and
 /// any failure are shown regardless of `silent`.
 export async function checkForUpdates(opts: { silent: boolean }): Promise<void> {
-  if (_busy) return;
+  // Trial build: it has no updater, and must not turn itself into the released app.
+  if (!opts.silent) toast("試験版は自動更新しません / The trial build does not auto-update");
+  if (TRIAL || _busy) return;
   _busy = true;
   let confirmed = false;
   let prog: ReturnType<typeof progressOverlay> | null = null;

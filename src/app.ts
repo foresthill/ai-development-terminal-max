@@ -21,6 +21,7 @@ import {
   captureVimSnapshot,
   rebuildTerminalSurface,
 } from "./agent";
+import { invoke } from "@tauri-apps/api/core";
 import { Project } from "./project";
 import { elementColor, cycleElement, type Element, type Spin } from "./elements";
 import { buildCmd, agentLabel, agentDetectNames, pickNewWindowCwd } from "./agent-cmd";
@@ -1589,19 +1590,19 @@ export class App {
   /// localStorage moved when the engine switched (WKWebView→CEF), silently losing the
   /// workspace; this file lives in the user's home and survives engine/storage changes and
   /// reinstalls, and startup falls back to it when localStorage is empty.
-  private workspaceFile(): string {
-    return `${this.home.replace(/\/$/, "")}/.aidt/workspace.json`;
+  private workspaceFile(): Promise<string> {
+    return invoke<string>("workspace_file"); // the trial build has its own data folder
   }
   private async saveSnapFile(snap: WorkspaceSnap) {
     try {
-      await writeFile(this.workspaceFile(), JSON.stringify(snap));
+      await writeFile(await this.workspaceFile(), JSON.stringify(snap));
     } catch {
       /* non-fatal: the localStorage copy still holds it */
     }
   }
   private async loadSnapFile(): Promise<WorkspaceSnap | null> {
     try {
-      const snap = JSON.parse(await readFile(this.workspaceFile())) as WorkspaceSnap;
+      const snap = JSON.parse(await readFile(await this.workspaceFile())) as WorkspaceSnap;
       return snap?.projects?.length ? snap : null;
     } catch {
       return null;

@@ -1,6 +1,7 @@
 mod browser;
 mod claude_sessions;
 mod claude_skills;
+mod data_dir;
 mod files;
 mod git;
 mod memory;
@@ -10,18 +11,9 @@ mod sys;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Tauri 3: pick the webview runtime per platform. macOS → CEF (Chromium) to fix
-    // wry#1848 (vim freeze on macOS 26); everything else → wry (system webview).
-    // secret_storage(Mock): the app's own CEF uses Chromium "Safe Storage", whose default
-    // (Auto) hits the macOS Keychain in release builds → a "Chromium Safe Storage" password
-    // prompt on every launch. Mock never touches the OS store, so no prompt. We don't rely
-    // on CEF persisting cookies/passwords (the webview is just our local UI), so losing that
-    // encrypted-at-rest store is fine. (Doc: v3.tauri.app/develop/cef — SecretStorage::Mock.)
-    #[cfg(target_os = "macos")]
-    let base = tauri::Builder::default().runtime(
-        tauri_runtime_cef::Cef::default().secret_storage(tauri_runtime_cef::SecretStorage::Mock),
-    );
-    #[cfg(not(target_os = "macos"))]
+    // TRIAL BRANCH: system webview everywhere, installed next to the CEF build. Copy the stable
+    // app's data first so nothing here ever writes to it (see data_dir.rs).
+    data_dir::seed_from_stable();
     let base = tauri::Builder::default().runtime(tauri_runtime_wry::Wry::default());
 
     #[allow(unused_mut)]
@@ -29,12 +21,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init());
-    // Auto-update + relaunch are desktop-only plugins.
+    // No updater here: the trial must never replace itself with the released app.
     #[cfg(desktop)]
     {
-        builder = builder
-            .plugin(tauri_plugin_updater::Builder::new().build())
-            .plugin(tauri_plugin_process::init());
+        builder = builder.plugin(tauri_plugin_process::init());
     }
     builder
         .manage(pty::PtyRegistry::default())
@@ -52,6 +42,7 @@ pub fn run() {
             pty::default_shell,
             pty::shell_login_args,
             pty::home_dir,
+            data_dir::workspace_file,
             git::is_git_repo,
             git::current_branch,
             git::git_root,

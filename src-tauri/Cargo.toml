@@ -39,12 +39,7 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 # Default features only ("handshake"); no TLS feature, since the CDP endpoint is plain ws://.
 tungstenite = "0.24"
 
-# Webview runtime, chosen per platform (Tauri 3 selects the runtime via a crate, not a
-# Cargo feature). macOS → CEF (Chromium); everything else → wry (system webview).
-[target.'cfg(target_os = "macos")'.dependencies]
-tauri-runtime-cef = "3.0.0-alpha"
-
-[target.'cfg(not(target_os = "macos"))'.dependencies]
+# TRIAL BRANCH: wry (the system webview) on every platform, to see whether macOS still needs CEF.
 tauri-runtime-wry = "3.0.0-alpha"
 
 # Auto-update (desktop only): check GitHub Releases' latest.json, download the

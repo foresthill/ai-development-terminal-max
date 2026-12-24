@@ -14,10 +14,7 @@ use std::path::PathBuf;
 /// `~/.aidt/memory.db`, creating `~/.aidt` if needed. HOME on unix, USERPROFILE on
 /// Windows — no extra crate needed.
 fn db_path() -> Result<PathBuf, String> {
-    let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .ok_or_else(|| "no home directory".to_string())?;
-    let dir = PathBuf::from(home).join(".aidt");
+    let dir = crate::data_dir::data_dir().ok_or_else(|| "no home directory".to_string())?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     Ok(dir.join("memory.db"))
 }
