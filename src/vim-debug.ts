@@ -174,3 +174,15 @@ export function initRenderHudFromStorage(): void {
   }
   if (on) setRenderHud(true);
 }
+
+/// Remember the last uncaught errors so Alt+Shift+P can report them. An exception inside
+/// xterm's parser permanently stops that terminal's output and is otherwise invisible in a
+/// release build (no console).
+const uncaught: string[] = [];
+export function installErrorLog(): void {
+  window.addEventListener("error", (e) => {
+    uncaught.push(`${new Date().toISOString()} ${e.message}`);
+    while (uncaught.length > 10) uncaught.shift();
+  });
+}
+export const uncaughtErrors = (): string => uncaught.join("\n") || "(none)";

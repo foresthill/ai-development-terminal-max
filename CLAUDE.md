@@ -77,14 +77,16 @@ app.ts before that follow-up lands** — put new concerns in their own module.
 
 ## vim / full-screen TUIs — read before touching the terminal renderer
 
-> **CORRECTION 2026-12-24 - "DOM == BUFFER, so it is a compositor/present bug" is NOT proven.**
-> The `Alt+Shift+P` probe only compares xterm's buffer with the DOM. Nobody checked that the
-> typed text (HELLO) had reached the buffer; a stale buffer also gives a 36/36 match, and the
-> captured cursor was at 0,0. A stale buffer (PTY / parser / CSI guards) fits the evidence too,
-> including why resize, WebGL and reflow never helped. The recorded minimal CEF spike rendered
-> vim fine, so shared app code is still a suspect and "our render code is innocent" / "Electron
-> will fix it" are hypotheses. Next test: type text, then check buffer, DOM and a real
-> screenshot in that order (Electron spike, branch `electron`).
+> **ROOT CAUSE CANDIDATE 2026-12-24 (0.6.22) - read this first; it supersedes everything below.**
+> On-device dump: after typing `iHELLO` the xterm BUFFER had no HELLO and the cursor was at 0,0,
+> while PTY bytes kept arriving. So the fault is xterm's parser, not the compositor, engine or
+> Tauri. Reproduced on Linux: with Vite's es2020 target, minification drops a `let` in xterm 6's
+> `requestMode`; any DECRQM query (`CSI ? Ps $ p`) throws `i is not defined` and that terminal
+> never processes output again. Fix: `build.target: "es2021"` in vite.config.ts; keep it there.
+> Guarded by `xterm-production.test.ts`. NOT yet confirmed on the user's Mac: Linux vim 9.1 did
+> not send DECRQM in our test, so that macOS vim does is inferred. If it still freezes, read
+> "uncaught errors" in the Alt+Shift+P output before theorising.
+> Lessons: test the MINIFIED bundle, and check that typed text is in the buffer first.
 
 > **⛔ UPDATE 2026-12-19 — "RESOLVED" was WRONG; the freeze is RE-OPENED. Full record:
 > `docs/2026-12-19-vim-freeze-REOPENED-present-layer.md`.** The 2-month symptom finally split

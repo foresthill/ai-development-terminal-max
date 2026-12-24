@@ -122,3 +122,21 @@ buffer; it proves neither. Still missing: the buffer contents AFTER typing. On 0
 no new build: open `/tmp/test.txt` in vi, type `iHELLO`, press Alt+Shift+P (stores the full
 buffer dump), then Alt+Shift+C (copies it). HELLO absent from the buffer rows means the fault is
 upstream of rendering; HELLO present in both buffer and DOM rows means it is downstream.
+
+## 2026-12-24: the present-layer theory is refuted
+
+The dump taken after typing `iHELLO` (0.6.21, CEF) showed an empty first row, `"/tmp/test.txt" [New]`
+on the last row and the cursor at 0,0. Typed text never reached xterm's buffer although PTY bytes
+arrived. The renderer and compositor were faithfully showing a stale buffer.
+
+Reproduction (Linux, headless Chromium, app's Vite config):
+
+| Build | after `CSI ? 12 $ p` |
+|---|---|
+| minified, es2020 (shipped) | throws `i is not defined`, all later output ignored |
+| unminified | fine |
+| minified, es2021 / es2022 / esnext | fine |
+
+This explains why every renderer and compositor fix failed, why both engines froze, why
+byte-identical builds did too, and why dev builds looked fine. It does not yet explain the one
+session where vim worked. On-device confirmation with 0.6.22 is pending.

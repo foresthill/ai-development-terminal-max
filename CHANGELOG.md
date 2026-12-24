@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.22] - 2026-12-24
+
+### Fixed (vim freeze: xterm's parser crashed in minified builds)
+- Any program that sent a DECRQM mode query (`CSI ? Ps $ p`) permanently stopped its terminal's
+  output. Vite's default es2020 target plus esbuild minification dropped a variable declaration
+  in xterm 6's `requestMode`, which then threw `i is not defined` and jammed the write queue.
+  The build target is now `es2021`.
+- An on-device dump showed typed text never reached xterm's buffer, which rules out the earlier
+  compositor/present theory. Reproduced on Linux with the production bundle. That the user's
+  macOS vim sends this query is inferred, pending confirmation on the Mac.
+- `xterm-production.test.ts` tests the minified bundle built with the real Vite config.
+- `Alt+Shift+P` now includes uncaught errors and the full buffer text.
+
 ## [0.6.21] - 2026-12-19
 
 ### Added (vim-freeze — Option A: force a fresh compositor surface)

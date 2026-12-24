@@ -7,7 +7,7 @@ import { setDisableAltScreen } from "./terminal-guards";
 import { installNavGuard } from "./nav-guard";
 import { initCanonicalStore } from "./memory";
 import { harvestSessions } from "./claude-sessions";
-import { initFlatTermFromStorage, initRenderHudFromStorage } from "./vim-debug";
+import { initFlatTermFromStorage, initRenderHudFromStorage, installErrorLog } from "./vim-debug";
 import { installAlwaysVisibleXterm } from "./xterm-visibility";
 
 // xterm render-pause fix: must run before ANY terminal/IntersectionObserver is created.
@@ -23,6 +23,7 @@ async function boot() {
   // vim-freeze experiment prefs (flatten compositing + render HUD): pure-DOM, read from
   // localStorage. Apply flatten before the first terminal mounts so the root class is set.
   initFlatTermFromStorage();
+  installErrorLog();
   initRenderHudFromStorage();
   // Stop any stray top-level navigation from blowing away the SPA (and every live
   // terminal) — see nav-guard.ts. Install before the UI so it covers the first click.

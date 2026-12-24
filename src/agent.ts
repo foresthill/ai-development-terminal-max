@@ -10,6 +10,7 @@ import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { spawnPty, PtyHandle } from "./pty";
 import { findPathSpans } from "./paths";
 import { registerCsiGuards } from "./terminal-guards";
+import { uncaughtErrors } from "./vim-debug";
 import { getTermTheme } from "./theme";
 import { t } from "./i18n";
 import { type Element, type Spin, elementAt } from "./elements";
@@ -407,7 +408,9 @@ export async function captureVimSnapshot(layer: Layer | null): Promise<string> {
     `toggles: wgl=${lsg("aidt-webgl") || "0"} flat=${lsg("aidt-flat-term") || "0"} alt=${lsg("aidt-altscreen-compat") || "0"} hud=${lsg("aidt-render-hud") || "0"} theme=${lsg("aidt-theme") || "default"}`,
   );
 
-  // ---- decisive buffer↔DOM content comparison ----
+  lines.push("", "=== uncaught errors ===", uncaughtErrors());
+
+  // ---- buffer↔DOM comparison (says nothing about whether the BUFFER is current) ----
   let verdict = "no focused terminal (focus a frozen vim and retry)";
   if (layer && layer.term) {
     const term = layer.term;
@@ -433,7 +436,7 @@ export async function captureVimSnapshot(layer: Layer | null): Promise<string> {
       : compared === 0
         ? "INCONCLUSIVE (buffer & DOM both empty — type in vim, then snapshot)"
         : matched === compared
-          ? "DOM == BUFFER → painted but NOT PRESENTED (compositor/present bug)"
+          ? "DOM == BUFFER → rendering is in sync; if the screen looks stale, check that typed text is in the buffer dump"
           : matched >= compared * 0.6
             ? `BORDERLINE (${matched}/${compared} rows match) — recheck`
             : `DOM != BUFFER (${matched}/${compared} match) → NOT PAINTED to visible DOM (render-target bug, fixable in-app)`;
@@ -444,7 +447,7 @@ export async function captureVimSnapshot(layer: Layer | null): Promise<string> {
       `VERDICT: ${verdict}`,
     );
     if (mism.length) lines.push("--- mismatched rows ---", ...mism);
-    lines.push("", "--- full buffer/DOM dump ---", dumpLayerBuffer(layer));
+    lines.push("", "--- full buffer/DOM dump ---", dumpLayerBuffer(layer), lsg("aidt-vimdump"));
   } else {
     lines.push("", `VERDICT: ${verdict}`);
   }
