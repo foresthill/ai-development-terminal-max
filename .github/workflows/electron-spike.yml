@@ -1,0 +1,43 @@
+name: electron-spike
+
+# Runs the vim freeze spike on a real macOS runner. Never creates a release.
+# Triggered only by editing electron/ci/run-mac.txt on the `electron` branch, because
+# workflow_dispatch needs the file on the default branch and every push would be wasteful.
+on:
+  push:
+    branches: [electron]
+    paths: ["electron/ci/run-mac.txt"]
+
+permissions:
+  contents: read
+
+jobs:
+  vim-spike:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: electron
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run typecheck && npm test
+      - name: Vim spike, all modes and controls
+        env:
+          SHELL: /bin/zsh
+          AIDT_SCREENCAPTURE: "1"
+        run: npm run auto -- --out="$PWD/results/mac"
+      - name: Summary
+        if: always()
+        run: cat results/mac/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vim-spike-macos
+          path: electron/results/mac
+          retention-days: 30

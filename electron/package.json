@@ -1,0 +1,32 @@
+{
+  "name": "aidt-electron",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Electron shell for ai-development-terminal-max (parallel track; the Tauri app is untouched)",
+  "author": "foresthill",
+  "license": "MIT",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "postinstall": "node scripts/fix-pty-perms.mjs",
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "npm run build && electron . --guided",
+    "manual": "npm run build && electron .",
+    "auto": "npm run build && electron . --auto"
+  },
+  "dependencies": {
+    "node-pty": "1.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-web-links": "0.12.0",
+    "@xterm/addon-webgl": "0.19.0",
+    "@xterm/xterm": "6.0.0",
+    "electron": "45.8.2",
+    "esbuild": "^0.28.0",
+    "typescript": "~5.6.2",
+    "vitest": "^5.0.2"
+  }
+}
