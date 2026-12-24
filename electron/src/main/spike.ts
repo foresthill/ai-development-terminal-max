@@ -23,6 +23,7 @@ export const MODES: Case[] = [
   { name: "mode2", label: "2 1+CSIガード", mode: "2" },
   { name: "mode3", label: "3 本体の端末コード+CSS", mode: "3" },
   { name: "mode4", label: "4 3を8窓同時", mode: "4" },
+  { name: "mode5", label: "5 本体アプリまるごと(8窓)", mode: "5" },
 ];
 /** Deliberately broken runs. They prove the detector reports each failure, not just success. */
 export const CONTROLS: Case[] = [
@@ -199,10 +200,15 @@ export function environment(): string {
   ].join("\n");
 }
 
+/** GitHub job annotation, so the table is readable through the API without the artifact. */
+export const annotation = (text: string) => `::notice title=vim spike::${text.replaceAll("%", "%25").replaceAll("\n", "%0A")}`;
+
 export function report(results: Result[]): string {
   const rows = results.map((r) => {
     const s = r.snapshot;
-    const v = r.verdict === "TEST_ERROR" ? `テスト失敗: ${r.error}` : VERDICT_JA[r.verdict];
+    const unseen = r.verdict === "ALL_PRESENT" && r.human === "no";
+    const v =
+      r.verdict === "TEST_ERROR" ? `テスト失敗: ${r.error}` : unseen ? "画像にはあるが目に見えない（画面に出す最後の段階）" : VERDICT_JA[r.verdict];
     const seen = r.human === undefined ? "—" : r.human === "yes" ? "見える" : "見えない";
     const exp = r.expect ? (r.expect === r.verdict ? "（想定どおり）" : `（想定は ${r.expect}）`) : "";
     return `| ${r.label} | ${mark(s?.inBuffer)} | ${mark(s?.inDom)} | ${mark(s && !!r.image?.present)} | ${seen} | ${mark(r.inputReachedVim)} | ${v}${exp} |`;

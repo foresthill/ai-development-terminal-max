@@ -1,11 +1,11 @@
 // Shared by every mode: the toolbar, the "can you see it?" prompt, and the state probe that the
 // main process reads. The probe only READS the terminal; it never refreshes or nudges it.
 import type { Terminal } from "@xterm/xterm";
-import type { AidtBridge } from "../main/preload";
+import type { ElectronBridge } from "../../../src/backend";
 
 declare global {
   interface Window {
-    aidt: AidtBridge;
+    aidt: ElectronBridge;
     __spike: ReturnType<typeof makeProbe>;
   }
 }
@@ -89,6 +89,7 @@ export function buildBar(): void {
   button("2 +ガード", "spike_mode", "2");
   button("3 本体の端末", "spike_mode", "3");
   button("4 本体×8窓", "spike_mode", "4");
+  button("5 本体まるごと", "spike_mode", "5");
   button("このモードで自動テスト", "spike_test");
   button("いまの画面を判定", "spike_judge");
   const s = document.createElement("span");

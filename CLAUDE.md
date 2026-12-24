@@ -32,7 +32,9 @@ arranges all projects on a golden-angle (phyllotaxis) spiral.
 | `src-tauri/src/claude_skills.rs` | Read-only `SKILL.md` scanner (project `.claude/skills` + `~/.claude/skills` + `~/.claude/plugins/**/skills`) |
 | `src/terminal-guards.ts` | Pure CSI guard registration (focus-report + cursor-report-loop break) — reproduced/verified headlessly in `terminal-guards.test.ts` |
 | `src/ui.ts` | Modal / toast / folder picker / settings dialog |
-| `src/pty.ts`, `src/git.ts` | Bridges to Rust commands |
+| `src/backend.ts` | The only place that knows the host shell (Tauri or Electron): `invoke`/`listen`/PTY stream/clipboard/dialog/opener |
+| `src/pty.ts`, `src/git.ts` | Bridges to backend commands |
+| `electron/` | Parallel Electron shell + vim freeze spike (`electron` branch; see `electron/README.md`) |
 | `src-tauri/src/pty.rs` | portable-pty: spawn/write/resize/kill, default_shell, home_dir |
 | `src-tauri/src/git.rs` | is_git_repo, git_clone, create_worktree, write_guardrails |
 
@@ -76,6 +78,11 @@ app.ts before that follow-up lands** — put new concerns in their own module.
 - **Persistence**: workspace (projects/agents/cwd/layout/toggles) auto-saves to `aidt-workspace`; opened/cloned projects bookmark to `aidt-projects` (label+path). **Resume**: claude agents launch `claude --continue` (resumes the cwd's last conversation, fresh if none) — interactive login shell types the command (so `.zshrc` PATH is correct). Resume facts sourced from code.claude.com/docs/en/sessions.md.
 
 ## vim / full-screen TUIs — read before touching the terminal renderer
+
+> **⚠️ 2026-12-24 — the cause is still unknown, and several "confirmed" claims below do not hold.**
+> `DOM == BUFFER` never checked that the typed text was in the buffer, and `portable-pty` 0.9.0 turns
+> EIO into EOF, so EIO never reaches the retry branch in `pty.rs`. Read
+> `docs/2026-12-24-vim-freeze-evidence-review.md` first.
 
 > **⛔ UPDATE 2026-12-19 — "RESOLVED" was WRONG; the freeze is RE-OPENED. Full record:
 > `docs/2026-12-19-vim-freeze-REOPENED-present-layer.md`.** The 2-month symptom finally split

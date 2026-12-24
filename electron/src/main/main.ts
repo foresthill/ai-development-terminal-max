@@ -2,16 +2,21 @@
 //   --guided   run every mode, asking the person at the screen each time (npm start)
 //   --auto     run every mode plus the positive controls, unattended, then exit (CI)
 //              (--only=mode1,mode3 limits the cases, --out=DIR sets the results folder)
+//   --app      the real app (../src/main.ts) on Electron, without the spike
 //   (neither)  free use from the toolbar
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { createCommands, type Commands } from "./commands";
+import { nativeCommands } from "./native";
 import { PtyManager, type SpawnRequest } from "./pty";
 import { Recorder } from "./recorder";
-import { CONTROLS, inspect, MODES, report, runCase, snapshot, type Case, type Result } from "./spike";
+import { annotation, CONTROLS, inspect, MODES, report, runCase, snapshot, type Case, type Result } from "./spike";
 import { judge, VERDICT_JA } from "../common/verdict";
 
 const AUTO = process.argv.includes("--auto");
+const APP = process.argv.includes("--app");
 const GUIDED = process.argv.includes("--guided");
 const outArg = process.argv.find((a) => a.startsWith("--out="))?.slice(6);
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",");
@@ -38,30 +43,33 @@ const ptys = new PtyManager({
   onExit: (id, reason) => emit("pty-exit", `${id}|${reason}`),
 });
 
-const shellEnv = () => ({
-  shell: process.env.SHELL || "/bin/zsh",
-  args: ["-l"],
-  home: app.getPath("home"),
-});
+let commands: Commands;
 
-ipcMain.handle("aidt:invoke", (_e, cmd: string, args: SpawnRequest & { id: string }) => {
-  if (cmd === "spike_env") return shellEnv();
+/** Only our own bundled pages may use the bridge (never a page inside the app's iframe). */
+const trusted = (e: IpcMainEvent | IpcMainInvokeEvent) =>
+  e.senderFrame === win.webContents.mainFrame && e.senderFrame.url.startsWith(pathToFileURL(__dirname).href + "/");
+
+ipcMain.handle("aidt:invoke", (e, cmd: string, args: any) => {
+  if (!trusted(e)) throw new Error("untrusted sender");
+  if (cmd === "spike_env") return { shell: commands.default_shell({}), args: commands.shell_login_args({}), home: commands.home_dir({}) };
   if (cmd === "spawn_pty") {
     if (!mainId) mainId = args.id; // the focused terminal is always spawned first
     if (args.id === mainId) rec?.resize(args.id, args.cols, args.rows);
-    return ptys.spawn(args);
+    return ptys.spawn(args as SpawnRequest);
   }
-  if (cmd === "kill_pty") return ptys.kill(args.id);
+  if (Object.hasOwn(commands, cmd)) return commands[cmd](args ?? {});
   throw new Error(`unknown command: ${cmd}`);
 });
-ipcMain.on("aidt:send", (_e, cmd: string, args: any) => {
+ipcMain.on("aidt:send", (e, cmd: string, args: any) => {
+  if (!trusted(e)) return;
   if (cmd === "write_pty") {
     if (args.id === mainId) rec?.in(args.id, args.data);
     ptys.write(args.id, args.data);
   } else if (cmd === "resize_pty") {
     if (args.id === mainId) rec?.resize(args.id, args.cols, args.rows);
     ptys.resize(args.id, args.cols, args.rows);
-  } else if (cmd === "spike_ready") onReady?.(args);
+  } else if (cmd === "kill_pty") void ptys.kill(args.id);
+  else if (cmd === "spike_ready") onReady?.(args);
   else if (cmd === "spike_answer") onAnswer?.(args);
   else if (busy) return;
   else if (cmd === "spike_mode") void open(MODES.find((m) => m.mode === args)!, join(resultsDir, `manual-${args}-${Date.now()}`));
@@ -84,7 +92,16 @@ async function open(c: Case, dir: string): Promise<void> {
     onReady = () => (clearTimeout(timer), ok());
   });
   const os = process.platform === "darwin" ? "macos" : process.platform;
-  await win.loadFile(join(__dirname, c.mode === "1" || c.mode === "2" ? "bare.html" : "full.html"), { query: { mode: c.mode, os } });
+  if (c.mode === "5") {
+    // A throwaway workspace: 8 plain shells, no agent CLI, nothing from the user's real one.
+    commands = createCommands({ workspaceFile: join(dir, "workspace.json") });
+    const shell = (i: number) => ({ title: `shell ${i}`, cwd: null, manualTitle: true, running: false, active: 0, layers: [] });
+    const agents = [1, 2, 3, 4, 5, 6, 7, 8].map(shell);
+    rec.file("workspace.json", JSON.stringify({ layout: "fit", permMode: "auto", ap: 0, projects: [{ name: "spike", root: "", isGit: false, agents }] }));
+    await win.webContents.session.clearStorageData({ storages: ["localstorage"] });
+  }
+  const page = c.mode === "5" ? "whole.html" : c.mode === "1" || c.mode === "2" ? "bare.html" : "full.html";
+  await win.loadFile(join(__dirname, page), { query: { mode: c.mode, os } });
   await ready;
 }
 
@@ -122,19 +139,33 @@ async function runAll(cases: Case[], human: boolean): Promise<Result[]> {
   const text = report(results);
   writeFileSync(join(resultsDir, "summary.md"), text);
   console.log(`\n${text}\n記録: ${resultsDir}\n`);
+  if (process.env.GITHUB_ACTIONS) console.log(annotation(text));
   return results;
 }
 
 app.whenReady().then(async () => {
+  const native = () => nativeCommands(win);
+  const own = createCommands({ workspaceFile: join(app.getPath("userData"), "workspace.json") });
+  commands = own;
   win = new BrowserWindow({
     width: 1280,
     height: 820,
     backgroundColor: "#1a1b26",
-    webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: {
+      preload: join(__dirname, "preload.cjs"), contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      // The spike runs in memory only, so it never sees or changes the real app's settings.
+      ...(APP ? {} : { partition: "spike" }),
+    },
   });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
-  if (AUTO) {
+  if (APP) {
+    Object.assign(commands, native());
+    win.setSize(1500, 950);
+    await win.loadFile(join(__dirname, "app.html"));
+  } else if (AUTO) {
     const results = await runAll([...MODES, ...CONTROLS].filter((c) => !only || only.includes(c.name)), false);
     await ptys.killAll(100);
     // Exit code reflects only whether the TEST worked. A frozen mode is a finding, not a failure.
