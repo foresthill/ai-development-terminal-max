@@ -23,13 +23,15 @@ let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.usesLanguage
 try! VNImageRequestHandler(cgImage: img).perform([r])
 print((r.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " | "))
 S
-open "$APP"; sleep 7
+# The runner account defaults to bash; use zsh like a normal Mac (the app reads $SHELL).
+open --env SHELL=/bin/zsh "$APP"; sleep 7
 screencapture -x "$OUT/1-before.png"; sleep 14; screencapture -x "$OUT/2-after.png"
 B=$(swift "$OUT/ocr.swift" "$OUT/1-before.png" 2>&1 | tail -1); A=$(swift "$OUT/ocr.swift" "$OUT/2-after.png" 2>&1 | tail -1)
 note "macOS $(sw_vers -productVersion); running: $(pgrep -f 'MacOS/ai-dev-terminal' | wc -l | tr -d ' '); app size: $(du -sm "$APP" | cut -f1)MB; CEF files: $(find "$APP" -iname '*chromium*' | wc -l | tr -d ' ')"
 note "screen before typing: ${B:0:600}"
 note "screen after typing: ${A:0:600}"
 FAIL=0
+[[ "$B" == *smoke.txt* && "$B" != *HELLO* ]] && note "vi first frame seen before typing: YES" || { note "vi first frame seen before typing: NO"; FAIL=1; }
 [[ "$A" == *HELLO* && "$A" == *INSERT* ]] && note "vi shows typed text: YES" || { note "vi shows typed text: NO"; FAIL=1; }
 [ "$BEFORE" = "$(hash)" ] && note "stable app data untouched: YES" || { note "stable app data untouched: NO"; FAIL=1; }
 note "trial data: $(ls "$HOME/.aidt-lite" 2>&1 | tr '\n' ' ') rows=$(sqlite3 "$HOME/.aidt-lite/memory.db" 'select count(*) from memory' 2>&1)"
