@@ -32,8 +32,7 @@ import { handleSubagentEvent, clearSubagentLayers } from "./subagent";
 import { defaultShell, shellLoginArgs, homeDir, agentStats } from "./pty";
 import { createWorktree, writeAidtSettings, currentBranch, gitRoot, gitChurn } from "./git";
 import { claudeHasHistory, type MergedSession } from "./claude-sessions";
-import { listen } from "@tauri-apps/api/event";
-import { openPath, revealItemsInDir, openUrl as openExternalUrl } from "@tauri-apps/plugin-opener";
+import { listen, openPath, revealItemsInDir, openUrl as openExternalUrl } from "./backend";
 import {
   askText,
   toast,

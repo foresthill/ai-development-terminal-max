@@ -12,7 +12,7 @@
 //   sediment  — write a summary/decision into a project's memory (`write`)
 //   recall    — pull the most relevant memories back for a new turn (`query`)
 
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./backend";
 
 export type MemoryScope = "conscious" | "personal" | "collective" | "super";
 export type MemoryKind = "summary" | "decision" | "convention" | "goal" | "note";

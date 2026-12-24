@@ -13,7 +13,7 @@ import {
 } from "./agent";
 import { createEditorLayer } from "./editor";
 import { createCdpBrowserLayer } from "./browser-controller";
-import { openUrl as openExternalUrl } from "@tauri-apps/plugin-opener";
+import { openUrl as openExternalUrl } from "./backend";
 import { buildCmd, agentLabel, type PermMode } from "./agent-cmd";
 import { toast, confirmModal } from "./ui";
 import { t } from "./i18n";

@@ -7,8 +7,7 @@
 //
 // The webview can't use Playwright (Node-only), so this speaks raw CDP over a WebSocket.
 // Input-coordinate scaling and the key map are a first pass — expect on-device tuning.
-import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { invoke, listen, type UnlistenFn } from "./backend";
 import type { Layer } from "./agent";
 import { toast } from "./ui";
 import { t } from "./i18n";

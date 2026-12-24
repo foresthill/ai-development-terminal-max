@@ -12,7 +12,7 @@
 // them into `memory` keyed by sessionId, read them back, and merge the two for a global
 // overview that flags sessions Claude has since lost.
 
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./backend";
 import { memory, type Memory } from "./memory";
 import { distill, type Insights } from "./distill";
 

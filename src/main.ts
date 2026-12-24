@@ -2,7 +2,7 @@ import "@xterm/xterm/css/xterm.css";
 import "./styles.css";
 import { App } from "./app";
 import { applyStatic } from "./i18n";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./backend";
 import { setDisableAltScreen } from "./terminal-guards";
 import { installNavGuard } from "./nav-guard";
 import { initCanonicalStore } from "./memory";

@@ -1,7 +1,7 @@
 // Bridge to the Rust skills scanner (claude_skills.rs) for the Skills browser panel.
 // Skills are discovered from the filesystem: a project's `.claude/skills`, the user's
 // `~/.claude/skills`, and plugin skills under `~/.claude/plugins`.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./backend";
 
 export interface SkillInfo {
   name: string;

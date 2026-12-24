@@ -6,7 +6,7 @@ import { Terminal, ILink, IBufferLine } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { WebLinksAddon } from "@xterm/addon-web-links";
-import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { readText, writeText } from "./backend";
 import { spawnPty, PtyHandle } from "./pty";
 import { findPathSpans } from "./paths";
 import { registerCsiGuards } from "./terminal-guards";

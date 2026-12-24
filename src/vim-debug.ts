@@ -90,7 +90,7 @@ async function copyHudLog(): Promise<void> {
   const body = [header, "time        pty/s   render/s", ...hudSamples].join("\n");
   let ok = false;
   try {
-    const mod = await import("@tauri-apps/plugin-clipboard-manager");
+    const mod = await import("./backend");
     await mod.writeText(body);
     ok = true;
   } catch {

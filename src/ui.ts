@@ -1,6 +1,6 @@
 // Minimal modal + toast helpers (the Tauri webview's native prompt/alert are
 // unreliable). askText resolves to the entered string, or null on cancel.
-import { open } from "@tauri-apps/plugin-dialog";
+import { getVersion, open } from "./backend";
 import { applyFlatTerm, setRenderHud } from "./vim-debug";
 
 /// Native folder picker. Returns the chosen absolute path, or null on cancel.
@@ -118,7 +118,6 @@ import { WindowStyle } from "./window-style";
 import { t, Lang, getLang } from "./i18n";
 import { type Element, type Spin, ELEMENTS, elementColor, elementGlyph, elementLabel } from "./elements";
 import { AGENT_ICON_IDS, iconSvg } from "./icons";
-import { getVersion } from "@tauri-apps/api/app";
 
 const HELP_JA = `
 <h4>概念（3つの軸）</h4>
