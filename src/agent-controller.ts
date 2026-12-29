@@ -64,12 +64,20 @@ export class AgentController {
     });
   }
 
+  /// An iframe browser tab. Restored tabs must come through here too, or their buttons do nothing.
+  browserLayer(agent: Agent, url: string): Layer {
+    return createBrowserLayer(url, {
+      onOpenExternal: (u) => void openExternalUrl(u),
+      onOpenChrome: (u) => this.addCdpBrowserLayer(agent, u),
+    });
+  }
+
   addLayerTo(agent: Agent | undefined, kind: "terminal" | "browser" | "editor", url?: string) {
     if (!agent) return;
     if (kind === "editor") return void this.addEditorLayer(agent);
     const layer =
       kind === "browser"
-        ? createBrowserLayer(url ?? "http://localhost:3000", (u) => void openExternalUrl(u))
+        ? this.browserLayer(agent, url ?? "http://localhost:3000")
         : this.shellLayer(agent.liveCwd || agent.cwd); // new shell opens where you are (after cd)
     agent.layers.push(layer);
     agent.active = agent.layers.length - 1;
@@ -98,9 +106,9 @@ export class AgentController {
   /// Add a CDP browser layer (方式A/C1, Alt+Shift+B): launches the user's own Chrome for
   /// a URL in its own window and shows an in-app control/inspector panel wired over CDP.
   /// Heavy logic lives in browser-controller.ts; this is just the layer-lifecycle wiring.
-  addCdpBrowserLayer(agent: Agent | undefined) {
+  addCdpBrowserLayer(agent: Agent | undefined, url = "https://example.com") {
     if (!agent) return;
-    const layer = createCdpBrowserLayer("https://example.com");
+    const layer = createCdpBrowserLayer(url);
     agent.layers.push(layer);
     agent.active = agent.layers.length - 1;
     agent.stackEl.appendChild(layer.el);
