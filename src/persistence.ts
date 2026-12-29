@@ -90,7 +90,18 @@ export interface AgentPresetSnap {
   cmd: string;
 }
 
-export interface LayerSnap { kind: "terminal" | "browser"; title: string; url?: string; cwd?: string | null }
+/// The Chrome (CDP) tab's title and first page. Versions up to 0.7.0 saved such a tab with this
+/// title and no address, which is the only way to recognise one in an old workspace.
+export const CHROME_TITLE = "Chrome (CDP)";
+export const CHROME_START_URL = "https://example.com";
+
+export interface LayerSnap {
+  kind: "terminal" | "browser";
+  title: string;
+  url?: string;
+  chrome?: boolean; // a "browser" that is the user's Chrome (Alt+Shift+B), not an iframe
+  cwd?: string | null;
+}
 export interface AgentSnap {
   title: string;
   cwd: string | null;
@@ -195,7 +206,8 @@ export function buildSnapshot(projects: Project[], s: Settings): WorkspaceSnap {
           .map((l) => ({
             kind: l.kind as "terminal" | "browser",
             title: l.title,
-            url: l.iframe?.src,
+            url: l.chromeUrl ?? l.iframe?.src,
+            chrome: l.chromeUrl != null || undefined,
             // Per-tab: where THIS tab actually is (live cwd after `cd`), else its spawn dir.
             cwd: persistCwd(l.liveCwd, l.cwd),
           })),
@@ -228,6 +240,7 @@ export interface RestoreBuilder {
   primaryLayer(cwd: string | null, cmd: string, autoRun: boolean): Layer;
   shellLayer(cwd: string | null): Layer;
   createBrowserLayer(agent: Agent, url: string): Layer;
+  createChromeLayer(agent: Agent, url: string): Layer;
   observeLayer(layer: Layer): void;
   fillAgentSelect(agent: Agent): void;
   refreshBranch(agent: Agent): void;
@@ -268,7 +281,9 @@ export function restoreProjects(
         // back to the agent's dir for older snapshots that didn't record a per-tab cwd.
         const layerCwd = restoreCwd(ls.cwd, as.cwd);
         let layer: Layer;
-        if (ls.kind === "browser") layer = b.createBrowserLayer(agent, ls.url || "http://localhost:3000");
+        if (ls.chrome || (ls.kind === "browser" && !ls.url && ls.title === CHROME_TITLE))
+          layer = b.createChromeLayer(agent, ls.url || CHROME_START_URL);
+        else if (ls.kind === "browser") layer = b.createBrowserLayer(agent, ls.url || "http://localhost:3000");
         else if (li === 0) layer = b.primaryLayer(layerCwd, agent.agentCmd, agent.running);
         else layer = b.shellLayer(layerCwd);
         agent.layers.push(layer);

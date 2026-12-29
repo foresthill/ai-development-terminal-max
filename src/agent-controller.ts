@@ -13,6 +13,7 @@ import {
 } from "./agent";
 import { createEditorLayer } from "./editor";
 import { createCdpBrowserLayer } from "./browser-controller";
+import { CHROME_START_URL } from "./persistence";
 import { openUrl as openExternalUrl } from "@tauri-apps/plugin-opener";
 import { buildCmd, agentLabel, type PermMode } from "./agent-cmd";
 import { toast, confirmModal } from "./ui";
@@ -23,6 +24,7 @@ export interface AgentCtx {
   shellArgs(): string[];
   permMode(): PermMode;
   render(): void;
+  persist(): void;
   /// Observe a new terminal layer's host for resizes (App owns the ResizeObserver).
   observe(layer: Layer): void;
   openUrl(url: string, mod: boolean): void;
@@ -72,6 +74,11 @@ export class AgentController {
     });
   }
 
+  /// A Chrome (CDP) tab, new or restored. Saves the workspace whenever its page changes.
+  chromeLayer(url: string): Layer {
+    return createCdpBrowserLayer(url, () => this.ctx.persist());
+  }
+
   addLayerTo(agent: Agent | undefined, kind: "terminal" | "browser" | "editor", url?: string) {
     if (!agent) return;
     if (kind === "editor") return void this.addEditorLayer(agent);
@@ -106,9 +113,10 @@ export class AgentController {
   /// Add a CDP browser layer (方式A/C1, Alt+Shift+B): launches the user's own Chrome for
   /// a URL in its own window and shows an in-app control/inspector panel wired over CDP.
   /// Heavy logic lives in browser-controller.ts; this is just the layer-lifecycle wiring.
-  addCdpBrowserLayer(agent: Agent | undefined, url = "https://example.com") {
+  /// Chrome itself starts when the render below shows the tab (App.scheduleFit → layer.start).
+  addCdpBrowserLayer(agent: Agent | undefined, url = CHROME_START_URL) {
     if (!agent) return;
-    const layer = createCdpBrowserLayer(url);
+    const layer = this.chromeLayer(url);
     agent.layers.push(layer);
     agent.active = agent.layers.length - 1;
     agent.stackEl.appendChild(layer.el);
