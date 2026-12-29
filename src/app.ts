@@ -226,6 +226,7 @@ export class App {
     shellArgs: () => this.shellArgs,
     permMode: () => this.permMode,
     render: () => this.render(),
+    persist: () => this.persist(),
     observe: (l) => this.observeLayer(l),
     openUrl: (u, m) => this.openUrl(u, m),
     openPathLink: (r, c, m) => void this.openPathLink(r, c, m),
@@ -1637,6 +1638,7 @@ export class App {
       primaryLayer: (cwd, cmd, autoRun) => this.agentCtrl.primaryLayer(cwd, cmd, autoRun && this.autoResume),
       shellLayer: (cwd) => this.agentCtrl.shellLayer(cwd),
       createBrowserLayer: (a, url) => this.agentCtrl.browserLayer(a, url),
+      createChromeLayer: (_a, url) => this.agentCtrl.chromeLayer(url),
       observeLayer: (l) => this.observeLayer(l),
       fillAgentSelect: (a) => this.fillAgentSelect(a),
       refreshBranch: (a) => void this.refreshBranch(a),
@@ -1765,6 +1767,7 @@ export class App {
         const visible = this.mode === "overview" || ai === this.focused;
         const front = agent.layers[agent.active];
         if (!visible || !front) return;
+        front.start?.(); // a Chrome tab launches its Chrome the first time it is shown
         const host = front.el.querySelector(".term-host") as HTMLElement | null;
         if (front.kind === "terminal" && host && host.clientWidth > 0) {
           if (!front.started && front.term) {

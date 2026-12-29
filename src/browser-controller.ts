@@ -10,6 +10,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Layer } from "./agent";
+import { CHROME_TITLE } from "./persistence";
 import { toast } from "./ui";
 import { t } from "./i18n";
 
@@ -194,10 +195,12 @@ function mkBtn(label: string, title?: string): HTMLButtonElement {
   return b;
 }
 
-/// Build an embedded CDP browser layer (C2): launches the user's Chrome headless for `url`
+/// Build an embedded CDP browser layer (C2): `start()` launches the user's Chrome headless for
+/// `url` (not before, so restoring a workspace doesn't start every tab's Chrome at once)
 /// and renders its live screencast into a canvas, forwarding mouse/keyboard over CDP. A small
 /// AX button toggles an accessibility-tree overlay (role · name) for inspection.
-export function createCdpBrowserLayer(url: string): Layer {
+/// `onUrlChange` fires when the page's address changes, so the app can save it.
+export function createCdpBrowserLayer(url: string, onUrlChange?: () => void): Layer {
   const el = document.createElement("div");
   el.className = "layer layer-cdp";
 
@@ -236,9 +239,10 @@ export function createCdpBrowserLayer(url: string): Layer {
   const layer: Layer = {
     id: "cdp-" + Math.random().toString(36).slice(2, 10),
     kind: "browser",
-    title: "Chrome (CDP)",
+    title: CHROME_TITLE,
     el,
-    started: true,
+    started: false,
+    chromeUrl: url,
   };
 
   let cdp: Cdp | null = null;
@@ -352,8 +356,17 @@ export function createCdpBrowserLayer(url: string): Layer {
     if (cdp) void cdp.send("Page.reload", {});
   });
 
+  // The page moved: follow it in the URL bar (never while the user is typing there) and remember it
+  // for the next start. Only addresses worth reopening are kept, not about:blank or a huge data: URL.
+  const onAddress = (u: string) => {
+    if (document.activeElement !== urlInput) urlInput.value = u;
+    if (u === layer.chromeUrl || !/^(https?|file):/i.test(u)) return;
+    layer.chromeUrl = u;
+    onUrlChange?.();
+  };
+
   // Launch headless + attach + start the screencast.
-  void (async () => {
+  const launch = async () => {
     const chrome = await browserDetect().catch(() => null);
     if (!chrome) {
       setStatus(t("cdp.noChrome"), false);
@@ -373,13 +386,20 @@ export function createCdpBrowserLayer(url: string): Layer {
       await cdp.send("Page.enable");
       await cdp.send("DOM.enable");
       await cdp.send("Runtime.enable");
-      // Keep the URL bar in sync with the real page (redirects, link clicks, back/forward) — but
-      // never while the user is typing in it. Main frame only (no parentId).
+      // Follow the real page (redirects, link clicks, back/forward). Main frame only (no parentId).
+      let mainFrame: string | undefined;
       cdp.on("Page.frameNavigated", (p) => {
-        const frame = p.frame as { url?: string; parentId?: string } | undefined;
-        if (frame && !frame.parentId && frame.url && document.activeElement !== urlInput) {
-          urlInput.value = frame.url;
-        }
+        const frame = p.frame as
+          | { id?: string; url?: string; urlFragment?: string; unreachableUrl?: string; parentId?: string }
+          | undefined;
+        if (!frame?.url || frame.parentId) return;
+        mainFrame = frame.id;
+        // On a failed load `url` is Chrome's own error page; the address asked for is separate.
+        onAddress(frame.unreachableUrl || frame.url + (frame.urlFragment ?? ""));
+      });
+      // Single-page apps and #anchors change the address without a new document.
+      cdp.on("Page.navigatedWithinDocument", (p) => {
+        if (p.frameId === mainFrame && typeof p.url === "string") onAddress(p.url);
       });
       // Headless Chrome composites nothing until it has a viewport, so without this it emits no
       // screencast frames at all (the canvas stayed black). Proven against real Chrome in the
@@ -419,7 +439,12 @@ export function createCdpBrowserLayer(url: string): Layer {
       setStatus(t("cdp.attachFail", detail), false);
       toast(t("cdp.attachFail", detail), "error");
     }
-  })();
+  };
+  layer.start = () => {
+    if (layer.started) return;
+    layer.started = true;
+    void launch();
+  };
 
   return layer;
 }

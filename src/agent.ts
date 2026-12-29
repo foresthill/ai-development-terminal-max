@@ -53,6 +53,8 @@ export interface Layer {
   // CDP browser layer (方式A/C1): the external Chrome's pid + a teardown hook (close the
   // CDP socket, kill the browser). See src/browser-controller.ts.
   cdpPid?: number;
+  chromeUrl?: string; // set only on Chrome tabs: the page last viewed, which is what gets saved
+  start?: () => void; // launch the Chrome; called every time the tab is shown, acts once
   cleanup?: () => void;
 }
 
