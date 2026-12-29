@@ -5,7 +5,6 @@ import {
   Agent,
   Layer,
   createAgent,
-  createBrowserLayer,
   startLayer,
   fitLayer,
   disposeLayer,
@@ -1637,7 +1636,7 @@ export class App {
       // shell and the ▶ button (or Alt+R) starts it on demand.
       primaryLayer: (cwd, cmd, autoRun) => this.agentCtrl.primaryLayer(cwd, cmd, autoRun && this.autoResume),
       shellLayer: (cwd) => this.agentCtrl.shellLayer(cwd),
-      createBrowserLayer,
+      createBrowserLayer: (a, url) => this.agentCtrl.browserLayer(a, url),
       observeLayer: (l) => this.observeLayer(l),
       fillAgentSelect: (a) => this.fillAgentSelect(a),
       refreshBranch: (a) => void this.refreshBranch(a),

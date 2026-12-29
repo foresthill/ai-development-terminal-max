@@ -13,6 +13,7 @@ import { registerCsiGuards } from "./terminal-guards";
 import { uncaughtErrors } from "./vim-debug";
 import { getTermTheme } from "./theme";
 import { t } from "./i18n";
+import { browserUrl, createBrowserNotice } from "./browser-notice";
 import { type Element, type Spin, elementAt } from "./elements";
 
 // Platform check for the copy/paste chord (⌘ on macOS, Ctrl elsewhere). navigator is always present
@@ -969,7 +970,14 @@ export function createTerminalLayer(opts: {
   return layer;
 }
 
-export function createBrowserLayer(url: string, onOpenExternal?: (url: string) => void): Layer {
+export interface BrowserLayerOpts {
+  /// Open in the OS default browser (a separate app).
+  onOpenExternal: (url: string) => void;
+  /// Open in a Chrome tab of this window (same as Alt+Shift+B).
+  onOpenChrome: (url: string) => void;
+}
+
+export function createBrowserLayer(url: string, opts: BrowserLayerOpts): Layer {
   const el = document.createElement("div");
   el.className = "layer layer-browser";
 
@@ -987,10 +995,8 @@ export function createBrowserLayer(url: string, onOpenExternal?: (url: string) =
   const back = mkBtn("‹", "back");
   const fwd = mkBtn("›", "forward");
   const reload = mkBtn("⟳", "reload");
-  // Many sites (Gitea/GitHub/Google/banks…) refuse iframe embedding via
-  // X-Frame-Options/CSP and show blank here — this opens the current URL in the
-  // real browser instead.
-  const ext = mkBtn("↗", "open in external browser");
+  const ext = mkBtn("↗", t("browser.openExternal"));
+  ext.dataset.i18nTitle = "browser.openExternal";
 
   const titleInput = document.createElement("input");
   titleInput.className = "browser-title";
@@ -1019,9 +1025,8 @@ export function createBrowserLayer(url: string, onOpenExternal?: (url: string) =
     updateNav();
   };
   const go = (raw: string, push: boolean) => {
-    let v = raw.trim();
+    const v = browserUrl(raw);
     if (!v) return;
-    if (!/^https?:\/\//.test(v)) v = "http://" + v;
     if (push) {
       hist.splice(hi + 1);
       hist.push(v);
@@ -1045,7 +1050,7 @@ export function createBrowserLayer(url: string, onOpenExternal?: (url: string) =
   reload.addEventListener("click", () => {
     iframe.src = iframe.src; // reassign reloads even cross-origin
   });
-  ext.addEventListener("click", () => onOpenExternal?.(input.value));
+  ext.addEventListener("click", () => opts.onOpenExternal(input.value));
   input.addEventListener("keydown", (e) => {
     e.stopPropagation();
     if (e.key === "Enter") {
@@ -1057,23 +1062,14 @@ export function createBrowserLayer(url: string, onOpenExternal?: (url: string) =
   bar.append(back, fwd, reload, ext, titleInput, input);
   el.appendChild(bar);
 
-  // Fallback shown BEHIND the (transparent) iframe: when a site refuses embedding
-  // (X-Frame-Options/CSP) the iframe stays empty and this shows through, instead
-  // of a confusing blank white page. A loaded page's own background covers it.
+  el.appendChild(createBrowserNotice(() => {
+    const v = browserUrl(input.value);
+    if (v) opts.onOpenChrome(v);
+  }));
+
   const content = document.createElement("div");
   content.className = "browser-content";
-  const fallback = document.createElement("div");
-  fallback.className = "browser-fallback";
-  const fbMsg = document.createElement("div");
-  fbMsg.className = "browser-fallback-msg";
-  fbMsg.textContent = t("browser.blocked");
-  const fbBtn = document.createElement("button");
-  fbBtn.className = "browser-fallback-btn";
-  fbBtn.textContent = t("browser.openExternal");
-  fbBtn.addEventListener("mousedown", (e) => e.stopPropagation());
-  fbBtn.addEventListener("click", () => onOpenExternal?.(input.value));
-  fallback.append(fbMsg, fbBtn);
-  content.append(fallback, iframe);
+  content.append(iframe);
   el.appendChild(content);
 
   const layer: Layer = {

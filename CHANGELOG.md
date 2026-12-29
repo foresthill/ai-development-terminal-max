@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- The in-app browser (`Alt+B`) now always shows a short note that some sites don't allow embedding,
+  with an "Open in Chrome" button that opens the address in a Chrome tab (same as `Alt+Shift+B`).
+
+### Fixed
+- The ↗ (open in external browser) button did nothing in browser tabs restored after a restart.
+
 ## [0.7.0] - 2026-12-24
 
 ### Changed

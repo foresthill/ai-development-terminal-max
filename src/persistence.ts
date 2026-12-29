@@ -227,7 +227,7 @@ export interface RestoreBuilder {
   newAgent(project: Project, cwd: string | null): Agent;
   primaryLayer(cwd: string | null, cmd: string, autoRun: boolean): Layer;
   shellLayer(cwd: string | null): Layer;
-  createBrowserLayer(url: string): Layer;
+  createBrowserLayer(agent: Agent, url: string): Layer;
   observeLayer(layer: Layer): void;
   fillAgentSelect(agent: Agent): void;
   refreshBranch(agent: Agent): void;
@@ -268,7 +268,7 @@ export function restoreProjects(
         // back to the agent's dir for older snapshots that didn't record a per-tab cwd.
         const layerCwd = restoreCwd(ls.cwd, as.cwd);
         let layer: Layer;
-        if (ls.kind === "browser") layer = b.createBrowserLayer(ls.url || "http://localhost:3000");
+        if (ls.kind === "browser") layer = b.createBrowserLayer(agent, ls.url || "http://localhost:3000");
         else if (li === 0) layer = b.primaryLayer(layerCwd, agent.agentCmd, agent.running);
         else layer = b.shellLayer(layerCwd);
         agent.layers.push(layer);
